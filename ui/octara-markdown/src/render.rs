@@ -1,0 +1,598 @@
+//! Blocks into elements: each block its own element under a stable key, so a block that did
+//! not change keeps its node, and the block that grows updates its text only.
+
+mod actions;
+mod code;
+mod inline;
+mod list;
+mod quote;
+pub use list::default_list;
+pub use quote::{default_quote, quote_contents};
+mod table;
+use actions::{block_actions, focus_outline};
+
+pub use code::default_code_block;
+pub(crate) use code::selectable_line;
+pub(crate) use inline::prefetch_rich;
+pub use table::default_table;
+
+use crate::{
+    AstOverlay, CalloutKind, DocumentCache, MarkdownLocale, MarkdownRenderer, MarkdownTheme,
+    ast::{Block, Inline, Kind, Style},
+    slots::{BlockSlot, SlotContent, SlotRecord},
+    store::standalone_link,
+    stream::StreamingEffects,
+};
+use inline::inline_view;
+use octara::prelude::*;
+use std::fmt;
+use std::mem::{Discriminant, discriminant};
+use std::ops::Deref;
+use std::sync::Arc;
+
+/// Position is the display label; structure also participates in row identity so a new kind
+/// gets a new element. Content changes keep the same row.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub(super) struct BlockKey {
+    index: usize,
+    kind: Discriminant<Kind>,
+    detail: u8,
+}
+
+impl BlockKey {
+    pub(super) fn new(index: usize, block: &Block) -> Self {
+        let detail = match &block.kind {
+            Kind::Heading(level, _) => *level,
+            Kind::Paragraph(inline) => u8::from(standalone_link(inline).is_some()),
+            Kind::List { start, .. } => u8::from(start.is_some()),
+            _ => 0,
+        };
+        Self { index, kind: discriminant(&block.kind), detail }
+    }
+}
+
+impl fmt::Display for BlockKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "b{}", self.index)
+    }
+}
+
+/// Reference identity lets a row's memo cut off an unchanged prefix without comparing or
+/// cloning its blocks again when a snapshot changes elsewhere.
+#[derive(Clone)]
+pub(super) struct BlockRef(Arc<Block>);
+
+impl BlockRef {
+    pub(super) fn new(block: Arc<Block>) -> Self {
+        Self(block)
+    }
+}
+
+impl PartialEq for BlockRef {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Deref for BlockRef {
+    type Target = Block;
+
+    fn deref(&self) -> &Block {
+        &self.0
+    }
+}
+
+#[derive(Default)]
+pub(super) struct BlockRows(Vec<BlockRef>);
+
+impl BlockRows {
+    pub(super) fn update(&mut self, blocks: &[Arc<Block>], kept: usize) -> Vec<(BlockKey, BlockRef)> {
+        for (i, block) in blocks.iter().enumerate().skip(kept.min(self.0.len())) {
+            if self.0.get(i).is_some_and(|old| Arc::ptr_eq(&old.0, block) || old.0 == *block) {
+                continue;
+            }
+            let block = BlockRef(block.clone());
+            match self.0.get_mut(i) {
+                Some(old) => *old = block,
+                None => self.0.push(block),
+            }
+        }
+        self.0.truncate(blocks.len());
+        self.0.iter().enumerate().map(|(index, block)| (BlockKey::new(index, block), block.clone())).collect()
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct PositionKey {
+    prefix: char,
+    index: usize,
+}
+
+impl fmt::Display for PositionKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}{}", self.prefix, self.index)
+    }
+}
+
+fn keyed_rows<T>(prefix: char, items: impl IntoIterator<Item = T>) -> Vec<(PositionKey, T)> {
+    items.into_iter().enumerate().map(|(index, item)| (PositionKey { prefix, index }, item)).collect()
+}
+
+#[derive(Clone)]
+pub(super) struct RenderContext {
+    renderer: Arc<dyn MarkdownRenderer>,
+    theme: ReadSignal<MarkdownTheme>,
+    overlay: ReadSignal<Arc<AstOverlay>>,
+    effects: Option<ReadSignal<(StreamingEffects, bool)>>,
+    finished: ReadSignal<bool>,
+    #[cfg(feature = "highlight")]
+    cache: DocumentCache,
+    #[cfg(feature = "highlight")]
+    theme_key: ReadSignal<crate::cache::ThemeKey>,
+    #[cfg(feature = "math")]
+    math: crate::math::MathDocument,
+}
+
+impl RenderContext {
+    pub(super) fn new(
+        build: &mut BuildCx<'_>,
+        renderer: Arc<dyn MarkdownRenderer>,
+        theme: ReadSignal<MarkdownTheme>,
+        overlay: ReadSignal<Arc<AstOverlay>>,
+        effects: Option<ReadSignal<(StreamingEffects, bool)>>,
+        finished: ReadSignal<bool>,
+        cache: DocumentCache,
+    ) -> Self {
+        #[cfg(not(feature = "highlight"))]
+        let _ = cache;
+        #[cfg(not(any(feature = "math", feature = "highlight")))]
+        let _ = build;
+        Self {
+            renderer,
+            theme,
+            overlay,
+            effects,
+            finished,
+            #[cfg(feature = "highlight")]
+            cache,
+            #[cfg(feature = "highlight")]
+            theme_key: build.memo(move |r| crate::cache::ThemeKey::from(r.get(theme))),
+            #[cfg(feature = "math")]
+            math: crate::math::MathDocument::new(build),
+        }
+    }
+}
+
+/// A mounted block's reactive data and inherited rendering context.
+#[derive(Clone)]
+pub struct RenderBlock {
+    source: ReadSignal<Option<BlockRef>>,
+    context: RenderContext,
+    slot: ReadSignal<Option<SlotRecord>>,
+    finished: Option<ReadSignal<bool>>,
+    #[cfg(feature = "math")]
+    math_source: Option<ReadSignal<Option<Arc<str>>>>,
+}
+
+impl RenderBlock {
+    /// Reads the current AST. Unchanged blocks share their immutable allocation.
+    pub fn read(&self, read: &mut ReadCx<'_>) -> Option<Arc<Block>> {
+        read.with(self.source, |block| block.as_ref().map(|block| block.0.clone()))
+    }
+
+    pub fn theme(&self, read: &mut ReadCx<'_>) -> MarkdownTheme {
+        read.get(self.context.theme)
+    }
+
+    pub fn renderer(&self) -> &dyn MarkdownRenderer {
+        self.context.renderer.as_ref()
+    }
+
+    /// Renders an inline value with this document's theme and renderer.
+    pub fn rich(&self, read: &mut ReadCx<'_>, inline: &Inline) -> Rich {
+        inline::rich_of(read, self, inline)
+    }
+
+    fn project<T: Default>(&self, read: &mut ReadCx<'_>, project: impl FnOnce(&Block) -> T) -> T {
+        read.with(self.source, |block| block.as_deref().map(project).unwrap_or_default())
+    }
+
+    fn with_reveal(&self, node: El, mut measure: impl FnMut(&mut ReadCx<'_>) -> (usize, bool) + 'static) -> El {
+        let Some(effects) = self.context.effects else { return node };
+        let block_finished = self.finished;
+        let mut previous = None;
+        let mut visible_bytes = 0;
+        node.text_reveal(move |read: &mut ReadCx<'_>| {
+            let (effect, allow_reduced_motion) = read.get(effects);
+            let (bytes, settled) = measure(read);
+            // A policy change preserves the text already displayed in this block.
+            if let Some((previous_effect, previous_bytes)) = previous
+                && previous_effect != effect
+            {
+                visible_bytes = previous_bytes;
+            }
+            previous = Some((effect, bytes));
+            if effect == StreamingEffects::None {
+                visible_bytes = bytes;
+                return None;
+            }
+            let finished = settled || block_finished.is_none_or(|finished| read.get(finished));
+            visible_bytes = if finished { bytes } else { visible_bytes.min(bytes) };
+            effect.reveal(bytes, finished).map(|mut reveal| {
+                reveal.visible_bytes = visible_bytes;
+                reveal.allow_reduced_motion = allow_reduced_motion;
+                reveal
+            })
+        })
+    }
+}
+
+fn blocks_view(build: &mut BuildCx<'_>, context: RenderContext, get: impl Fn(&mut ReadCx<'_>) -> Vec<Block> + 'static) -> El {
+    let mut cache = BlockRows::default();
+    let blocks = build.derive_list(move |r| {
+        let blocks = get(r).into_iter().map(Arc::new).collect::<Vec<_>>();
+        cache.update(&blocks, 0)
+    });
+    vstack().child(each(blocks, move |b, _, block| block_view(b, block, context.clone())))
+}
+
+pub(super) fn block_view(build: &mut BuildCx<'_>, block: RowSignal<BlockRef>, context: RenderContext) -> El {
+    let source = build.memo(move |r| r.try_get(block));
+    let overlay = context.overlay;
+    let slot =
+        build.memo(move |r| r.with2(source, overlay, |block, overlay| block.as_deref().and_then(|block| overlay.slot(block)).cloned()));
+    let document_finished = context.finished;
+    let finished = context.effects.map(|effects| {
+        build.memo(move |r| {
+            r.get(effects).0 == StreamingEffects::None
+                || r.get(document_finished)
+                || r.with2(source, overlay, |block, overlay| block.as_deref().is_none_or(|block| overlay.is_finished(block)))
+        })
+    });
+    #[cfg(feature = "math")]
+    let math_source = build
+        .sample(source)
+        .filter(|block| matches!(block.kind, Kind::Math { .. }))
+        .map(|_| build.memo(move |r| r.with2(source, overlay, |block, overlay| overlay.math_source(block.as_deref()?).cloned())));
+    let block = RenderBlock {
+        source,
+        context,
+        slot,
+        finished,
+        #[cfg(feature = "math")]
+        math_source,
+    };
+    block.renderer().render_block(build, &block)
+}
+
+/// Dispatches by AST kind, including for children nested in quotes and lists.
+pub fn default_block(build: &mut BuildCx<'_>, block: &RenderBlock) -> El {
+    let ast = build.sample(block.source).expect("mounted Markdown block");
+    let fallback_kind = ast.clone();
+    let fallback = move |build: &mut BuildCx<'_>, block: &RenderBlock| {
+        let renderer = block.renderer();
+        match fallback_kind.kind {
+            Kind::Paragraph(_) => renderer.render_paragraph(build, block),
+            Kind::Heading(level, _) => renderer.render_heading(build, block, level),
+            Kind::Code { .. } => renderer.render_code_block(build, block),
+            Kind::Quote { .. } => renderer.render_quote(build, block),
+            Kind::List { .. } => renderer.render_list(build, block),
+            Kind::Rule => renderer.render_rule(build, block),
+            Kind::Table { .. } => renderer.render_table(build, block),
+            Kind::Image { .. } => renderer.render_image(build, block),
+            Kind::Math { .. } => renderer.render_math(build, block),
+            Kind::Directive { .. } => renderer.render_directive(build, block),
+            Kind::Video { .. } => renderer.render_video(build, block),
+            Kind::Spoiler(_) => renderer.render_spoiler(build, block),
+        }
+    };
+    let node = if build.sample(block.slot).is_some()
+        && let Some(renderer) = build.env_key::<crate::BlockSlotRendererKey>()
+    {
+        let signal = block.slot;
+        let block = block.clone();
+        vstack().min_width(0).child(keyed_or_else(
+            move |r| SlotKey(r.get(signal)),
+            move |build, key| {
+                let slot = key.0.as_ref()?.mount(build, signal);
+                renderer.render_slot(build, &slot)
+            },
+            move |build| fallback(build, &block),
+        ))
+    } else {
+        fallback(build, block)
+    };
+    let node = if matches!(ast.kind, Kind::Code { .. }) { node.semantic_role(SemanticRole::Code) } else { node };
+    block_actions(build, block, &ast.kind, node)
+}
+
+// Only the header identifies active slots. Static slots include their authored data so
+// a changed gallery occurrence or placement reaches a mounted replacement.
+struct SlotKey(Option<SlotRecord>);
+
+impl PartialEq for SlotKey {
+    fn eq(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (Some(a), Some(b)) if a.id == b.id && a.placement == b.placement => {
+                matches!(a.content, SlotContent::Code { .. } | SlotContent::Math { .. } | SlotContent::Directive { .. }) || a == b
+            }
+            (None, None) => true,
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Display for SlotKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.0 {
+            Some(slot) => slot.id.fmt(f),
+            None => f.write_str("default"),
+        }
+    }
+}
+
+fn inline_text(build: &mut BuildCx<'_>, block: &RenderBlock) -> El {
+    let source = block.clone();
+    inline_view(
+        build,
+        block,
+        |_| 0,
+        move |r| {
+            source.project(r, |block| match &block.kind {
+                Kind::Paragraph(inline) | Kind::Heading(_, inline) => inline.clone(),
+                Kind::Spoiler(inline) => {
+                    let mut inline = inline.clone();
+                    inline.styles.retain(|(range, style)| *style != Style::Spoiler || *range != (0..inline.text.len()));
+                    inline
+                }
+                _ => Inline::default(),
+            })
+        },
+    )
+}
+
+pub fn default_paragraph(build: &mut BuildCx<'_>, block: &RenderBlock) -> El {
+    inline::paragraph(build, block)
+}
+
+pub fn default_heading(build: &mut BuildCx<'_>, block: &RenderBlock, level: u8) -> El {
+    let theme = block.context.theme;
+    inline_text(build, block).semantic_role(SemanticRole::Heading).level(level).style_with(move |r, p| {
+        let h = r.with(theme, |theme| theme.headings[usize::from(level.clamp(1, 6) - 1)]);
+        let p = p
+            .font_size(h.size)
+            .font_weight(h.weight)
+            .line_height(h.line_height)
+            .padding(octara::Edges::top(h.top_spacing))
+            .padding(octara::Edges::bottom(h.bottom_spacing));
+        let p = if let Some(color) = h.color { p.foreground(color) } else { p };
+        if let Some(color) = h.border_bottom {
+            p.border_bottom(1).border_color(color).padding(octara::Edges::bottom(spacing_steps(1.0)))
+        } else {
+            p
+        }
+    })
+}
+
+pub fn default_style_inline(theme: &MarkdownTheme, style: &Style, _label: &str, span: &mut Span) {
+    match style {
+        Style::Strong => {
+            span.weight = Some(theme.strong_weight);
+            span.color = theme.strong_color.or(span.color);
+        }
+        Style::Emphasis => {
+            span.italic = true;
+            span.color = theme.emphasis_color.or(span.color);
+        }
+        Style::Strike => {
+            span.strike = true;
+            span.color = theme.strike_color.or(span.color);
+        }
+        Style::Code => {
+            let code = theme.inline_code;
+            span.mono = true;
+            span.background = code.background;
+            span.color = code.text_color.or(span.color);
+            span.border_color = code.border_color;
+            span.radius = Some(code.radius);
+            span.padding_x = Some(code.padding_x);
+            span.padding_y = Some(code.padding_y);
+            span.size = code.font_size;
+        }
+        Style::Link(_) => {
+            span.color = theme.link.color.or(span.color);
+            span.underline = theme.link.underline;
+        }
+        Style::Math => {
+            span.mono = true;
+            span.color = theme.math.color.or(span.color);
+        }
+        #[cfg(feature = "math")]
+        Style::MathSource { .. } => default_style_inline(theme, &Style::Math, "", span),
+        Style::Spoiler => {
+            span.background = Some(ColorToken::FillPressed.into());
+            span.radius = Some(4.0);
+        }
+        Style::FootnoteRef | Style::Image { .. } => {
+            span.color = span.color.or(Some(ColorToken::LabelSecondary.into()));
+        }
+    }
+}
+
+pub fn default_rule(block: &RenderBlock) -> El {
+    let theme = block.context.theme;
+    hstack().width(fraction(1.0)).decorative().style_with(move |r, p| {
+        let rule = r.with(theme, |theme| theme.rule);
+        p.height(rule.height).background(rule.color)
+    })
+}
+
+/// An asynchronously resolved image with media enabled, otherwise selectable alt text.
+pub fn default_image(_build: &mut BuildCx<'_>, block: &RenderBlock) -> El {
+    let source = block.clone();
+    let alt_text = move |r: &mut ReadCx<'_>| {
+        source.project(r, |block| match &block.kind {
+            Kind::Image { alt, .. } => alt.clone(),
+            _ => String::new(),
+        })
+    };
+    #[cfg(feature = "media")]
+    {
+        let source = block.clone();
+        vstack().min_width(0).semantic_role(SemanticRole::Media).label(alt_text).child(keyed(
+            move |r| {
+                source.project(r, |block| match &block.kind {
+                    Kind::Image { url, alt, .. } => ImageKey(url.clone(), alt.clone()),
+                    _ => ImageKey::default(),
+                })
+            },
+            |_, key| crate::media::block_image(&key.0, &key.1),
+        ))
+    }
+    #[cfg(not(feature = "media"))]
+    {
+        text(alt_text.clone()).label(alt_text).semantic_role(SemanticRole::Media).foreground(ColorToken::LabelSecondary)
+    }
+}
+
+#[cfg(feature = "media")]
+#[derive(Default, PartialEq)]
+struct ImageKey(String, String);
+
+#[cfg(feature = "media")]
+impl fmt::Display for ImageKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("image")
+    }
+}
+
+/// The video source as a selectable link without the media feature.
+pub fn default_video(_build: &mut BuildCx<'_>, block: &RenderBlock) -> El {
+    let source = block.clone();
+    #[cfg(feature = "media")]
+    {
+        vstack().min_width(0).child(keyed(
+            move |r| {
+                source.project(r, |block| match &block.kind {
+                    Kind::Video { src, poster } => VideoKey(src.clone(), poster.clone()),
+                    _ => VideoKey::default(),
+                })
+            },
+            |_, key| crate::media::block_video(&key.0, key.1.as_deref()),
+        ))
+    }
+    #[cfg(not(feature = "media"))]
+    {
+        text(move |r: &mut ReadCx<'_>| {
+            source.project(r, |block| match &block.kind {
+                Kind::Video { src, .. } => rich().link(src, src.as_str()),
+                _ => Rich::default(),
+            })
+        })
+    }
+}
+
+#[cfg(feature = "media")]
+#[derive(Default, PartialEq)]
+struct VideoKey(String, Option<String>);
+
+#[cfg(feature = "media")]
+impl fmt::Display for VideoKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("video")
+    }
+}
+
+/// Selectable formula source, rendered as vector math when the `math` feature is enabled.
+pub fn default_math(block: &RenderBlock) -> El {
+    #[cfg(feature = "math")]
+    {
+        let theme = block.context.theme;
+        let block = block.clone();
+        let formula = text(move |r: &mut ReadCx<'_>| {
+            let value = block.read(r);
+            let Some(value) = value.as_deref() else { return rich() };
+            let Kind::Math { tex, is_complete } = &value.kind else { return rich() };
+            let theme = block.theme(r);
+            let math = &block.context.math;
+            let source = block
+                .math_source
+                .and_then(|source| r.get(source))
+                .unwrap_or_else(|| if *is_complete { format!("$${tex}$$").into() } else { format!("$${tex}").into() });
+            let layout = math.render(block.renderer(), tex, crate::math::render_style(&theme, None, true), *is_complete);
+            let range = 0..source.len();
+            let out = rich().text(source);
+            if let Some(layout) = layout { out.attachment(layout.attachment(range)) } else { out }
+        })
+        .monospaced()
+        .text_align(TextAlign::Center)
+        .text_wrap(TextWrap::None)
+        .shrink(0.0);
+        hstack()
+            .min_width(0)
+            .align(octara::Align::Center)
+            .overflow_x(Overflow::Auto)
+            .style_with(move |r, p| {
+                let math = r.with(theme, |theme| theme.math);
+                p.padding(math.padding)
+                    .background(math.background)
+                    .corner_radius(math.radius)
+                    .foreground(math.color.unwrap_or(r.with(theme, |t| t.text_color)))
+            })
+            .child(spacer())
+            .child(formula)
+            .child(spacer())
+    }
+    #[cfg(not(feature = "math"))]
+    {
+        let theme = block.context.theme;
+        plain_text(block, |kind| match kind {
+            Kind::Math { tex, .. } => tex,
+            _ => "",
+        })
+        .monospaced()
+        .style_with(move |r, p| {
+            let m = r.with(theme, |theme| theme.math);
+            let p = p.padding(m.padding).background(m.background).corner_radius(m.radius);
+            if let Some(color) = m.color { p.foreground(color) } else { p }
+        })
+    }
+}
+
+/// A directive without a slot replacement displays its body as selectable text.
+pub fn default_directive(block: &RenderBlock) -> El {
+    plain_text(block, |kind| match kind {
+        Kind::Directive { body, .. } => body,
+        _ => "",
+    })
+}
+
+fn plain_text(block: &RenderBlock, value: fn(&Kind) -> &str) -> El {
+    let source = block.clone();
+    let node = text(move |r: &mut ReadCx<'_>| source.project(r, |block| value(&block.kind).to_owned()));
+    let source = block.clone();
+    block.with_reveal(node, move |r| (source.project(r, |block| value(&block.kind).len()), false))
+}
+
+/// A keyboard- and pointer-activated control that reveals the block body.
+pub fn default_spoiler(build: &mut BuildCx<'_>, block: &RenderBlock) -> El {
+    let caption = MarkdownLocale::get(build).reveal_spoiler;
+    let visible = build.signal(false);
+    let body = block.clone();
+    vstack()
+        .min_width(0)
+        .child(show(
+            move |r| !r.get(visible),
+            move |_| {
+                focus_outline(text(caption).track_interaction().semantic_role(SemanticRole::Button).focusable())
+                    .align_self(AlignItems::Start)
+                    .corner_radius(RadiusToken::Small)
+                    .padding(octara::Edges::horizontal(spacing_steps(2.0)))
+                    .padding(octara::Edges::vertical(spacing_steps(1.0)))
+                    .background(ColorToken::FillPressed)
+                    .select_none()
+                    .on_tap(move |w| w.set(visible, true))
+            },
+        ))
+        .child(show(move |r| r.get(visible), move |build| inline_text(build, &body)))
+}

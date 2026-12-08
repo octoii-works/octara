@@ -1,0 +1,43 @@
+[package]
+name = "octara-pipeline"
+description = "Native layout, text, motion, and paint for Octara."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish = true
+
+[features]
+default = ["layout", "text", "paint"]
+layout = ["dep:bitflags", "dep:octara-core", "dep:rustc-hash", "dep:smallvec", "octara-core/retained-layout"]
+text = ["layout", "octara-core/layout-workers", "dep:color", "dep:icu_segmenter", "dep:linebender_resource_handle", "dep:parley", "dep:unicode-segmentation"]
+paint = ["text", "dep:memmap2", "dep:octara-render"]
+system-fonts = ["text", "parley/system", "dep:skrifa"]
+
+[dependencies]
+octara-core = { workspace = true, optional = true }
+octara-render = { workspace = true, optional = true }
+bitflags = { workspace = true, optional = true }
+color = { workspace = true, optional = true }
+icu_segmenter = { workspace = true, optional = true }
+linebender_resource_handle = { workspace = true, optional = true }
+parley = { workspace = true, optional = true }
+rustc-hash = { workspace = true, optional = true }
+smallvec = { workspace = true, optional = true }
+unicode-segmentation = { workspace = true, optional = true }
+
+[target.'cfg(any(unix, windows))'.dependencies]
+memmap2 = { version = "0.9.12", optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+skrifa = { workspace = true, optional = true }
+
+[dev-dependencies]
+octara-render = { workspace = true, features = ["software"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+skrifa.workspace = true

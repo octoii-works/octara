@@ -1,0 +1,572 @@
+//! Per-window negotiation of surfaces, frame admission and native publication.
+
+mod hit_routing;
+mod outlines;
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) use outlines::tests as outline_test_fixture;
+mod mounted_text_inputs;
+mod pacing;
+mod receipts;
+mod render;
+pub(crate) use render::{FrameOutcome, FrameStorage, PreparedWindowFrame, SampleRequest, WakeRegistration};
+#[path = "os/surface_session.rs"]
+mod binding;
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+pub(crate) use binding::create_physical_surface;
+pub(crate) use binding::create_render_surface;
+
+use crate::os::{ActiveEditorView, DrawableAcquisition, FrameClockActivity, OsWindow, RenderDevice, RenderSurface};
+use crate::presentation::{PendingNativeViews, Presentation};
+use octara::module::CallTicket;
+use octara::module::{ModuleDispatcher, NativeViewMounts, RetiredNativeView, SurfaceRole};
+use octara::runtime::{AppRuntime, SurfaceId, SurfaceRuntime};
+use octara::tree::editor::EditorSession;
+use octara::tree::resolve_cursor;
+use octara_core::model::interaction::input::{CursorStyle, DroppedFile, Modifiers};
+use octara_core::model::scene::geometry::{Point, Size, SurfaceViewport};
+use octara_core::model::scene::identity::TargetGuard;
+use octara_core::model::surface::native::NativeChange;
+use octara_core::model::surface::surface::SurfaceChromeMetrics;
+use octara_core::model::theme::{ColorToken, Theme};
+use octara_pipeline::{ProjectionCommit, SceneProjector};
+use octara_render::OutputColor;
+use octara_render::{device::DeviceGeneration, presentation::FrameProgress};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+#[derive(Clone, Copy)]
+struct SurfaceInfo {
+    color: OutputColor,
+    extent: [u32; 2],
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct DisplayPulse {
+    pub target: Instant,
+    pub received_at: Instant,
+    pub interval: Duration,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum DrawTrigger {
+    Redraw(Instant),
+    ResizeEnd(Instant),
+    Display(DisplayPulse),
+}
+
+impl DrawTrigger {
+    pub fn target(self) -> Instant {
+        match self {
+            Self::Redraw(target) | Self::ResizeEnd(target) => target,
+            Self::Display(pulse) => pulse.target,
+        }
+    }
+}
+
+pub(crate) struct DrawTime {
+    pub sample: Duration,
+    pub now: Instant,
+    pub started: Instant,
+    pub trigger: DrawTrigger,
+    pub interval: Duration,
+    pub trace_stages: bool,
+}
+
+pub(crate) struct FileDrop {
+    pub target: Option<TargetGuard>,
+    pub files: Vec<DroppedFile>,
+}
+
+pub(crate) struct SurfaceSession {
+    pub id: SurfaceId,
+    pub(super) role: SurfaceRole,
+    pub native_mounts: NativeViewMounts,
+    text_inputs: mounted_text_inputs::MountedTextInputSet,
+    pending_module_views: PendingNativeViews<RetiredNativeView>,
+    // Drop the surface before releasing the native handles it borrows.
+    surface: RenderSurface,
+    pub os: Box<dyn OsWindow>,
+    native_changes: Vec<NativeChange>,
+    hit_regions: hit_routing::HitRegions,
+    pub synchronized: Option<u64>,
+    pub presented: Option<FrameProgress>,
+    recent_presented: [Option<FrameProgress>; 4],
+    recent_cursor: usize,
+    pub pointer: Option<Point>,
+    pub pointer_modifiers: Modifiers,
+    pub file_drop: Option<FileDrop>,
+    pub chrome: SurfaceChromeMetrics,
+    pub initial_fullscreen: bool,
+    pub request_cleanup: std::collections::HashMap<CallTicket, crate::os::RequestCleanup>,
+    presentation: Presentation,
+    surface_info: Option<SurfaceInfo>,
+    requested_size: [u32; 2],
+    requested_extent: [u32; 2],
+    pending_resize: bool,
+    live_resize: bool,
+    resize_draw: Option<DrawTrigger>,
+    transparent: bool,
+    color_space: octara_core::model::surface::surface::WindowColorSpace,
+    outlines: outlines::OutlinePreparation,
+    prepared: Option<PreparedWindowFrame>,
+    motion_at: Option<Instant>,
+    motion_due: bool,
+    pointer_px: [f32; 2],
+    pacing: pacing::Pacing,
+    next_wake_seq: u64,
+    gpu_wake: Option<WakeRegistration>,
+    clock_activity: FrameClockActivity,
+    continuous_input: bool,
+    cursor: CursorStyle,
+    redraw_at: Option<Instant>,
+    suspended: bool,
+}
+
+impl SurfaceSession {
+    pub fn viewport(&mut self) -> SurfaceViewport {
+        let [width, height] = self.os.physical_size();
+        let scale = self.os.scale_factor().max(f32::EPSILON);
+        let viewport = SurfaceViewport {
+            size: Size::new(width as f32 / scale, height as f32 / scale),
+            scale,
+            safe_area: None,
+            keyboard_inset: 0.0,
+            ..Default::default()
+        };
+        match self.os.scene() {
+            Some(scene) => scene.viewport(viewport),
+            None => viewport,
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn replacement_presentation(&self) -> Presentation {
+        self.presentation.for_replacement()
+    }
+
+    #[cfg(target_os = "android")]
+    pub fn resume_presentation(&mut self, presentation: Presentation) {
+        self.presentation = presentation;
+    }
+
+    pub fn surface(&self) -> RenderSurface {
+        self.surface.clone()
+    }
+
+    pub fn can_configure(&self, now: Instant) -> bool {
+        self.configure_needed() && self.redraw_at.is_none_or(|deadline| deadline <= now)
+    }
+
+    pub fn needs_unpaced_frame(&mut self, now: Instant) -> bool {
+        !self.externally_paced()
+            && self.pacing.can_submit()
+            && self.redraw_at.is_none_or(|deadline| deadline <= now)
+            && self
+                .synchronized
+                .is_some_and(|revision| !self.presentation.presented_revision(revision) || self.motion_due || self.pointer_needs_frame())
+    }
+
+    pub fn externally_paced(&mut self) -> bool {
+        self.os.presentation().is_some_and(|presentation| presentation.externally_paced())
+    }
+
+    pub fn activate_frame_clock(&mut self) -> bool {
+        let paced = self.externally_paced();
+        if paced && !self.suspended {
+            self.set_frame_clock_activity(FrameClockActivity::Interactive);
+        }
+        paced
+    }
+
+    pub fn begin_frame_input(&mut self) -> bool {
+        let lead = self.clock_activity == FrameClockActivity::Idle && !self.pending_resize && !self.suspended && !self.configure_needed();
+        if self.activate_frame_clock() {
+            self.continuous_input = true;
+            return lead;
+        }
+        if !self.suspended {
+            self.os.request_redraw();
+        }
+        false
+    }
+
+    pub fn unpaced_input_ready(&mut self) -> bool {
+        !self.externally_paced()
+    }
+
+    pub fn set_gpu_memory_pressure(&self, pressure: octara_core::model::inspect::memory::MemoryPressure) {
+        self.surface.set_surface_memory_pressure(pressure);
+    }
+
+    pub fn poll_gpu_completion(&self) {
+        self.surface.poll_completion();
+    }
+
+    pub fn did_install_frame(&mut self, runtime: &SurfaceRuntime) {
+        if let Some(engine) = runtime.host_engine::<SceneProjector>()
+            && let Some((stamp, publication)) = engine.submitted()
+        {
+            self.hit_regions.update(stamp, publication);
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            self.native_mounts.set_display_overlay(
+                (runtime.window_geometry().fullscreen && publication.next_deadline().is_none())
+                    .then(|| publication.promotable_media())
+                    .flatten(),
+            );
+        }
+        self.synchronize_editor(runtime);
+        self.synchronize_cursor(runtime);
+    }
+
+    pub fn end_input_tick(&mut self, dispatched_input: bool) {
+        // A quiet tick marks the end of the burst. GPU completion can arrive
+        // between packets and must keep the active cadence through that gap.
+        self.continuous_input = dispatched_input;
+    }
+
+    fn pointer_needs_frame(&self) -> bool {
+        let scale = self.os.scale_factor().max(f32::EPSILON);
+        let pending = self.pointer.map_or([-1.0; 2], |point| [point.x * scale, point.y * scale]);
+        pending != self.pointer_px
+    }
+
+    pub fn idle_frame_clock_if_clean(&mut self) {
+        let externally_paced = self.externally_paced();
+        if self.presented.as_ref().is_none_or(|progress| !externally_paced || progress.scanout_settled())
+            && !self.suspended
+            && !self.continuous_input
+            && !self.pending_resize
+            && !self.live_resize
+            && !self.configure_needed()
+            && !self.motion_due
+            && !self.pointer_needs_frame()
+            && !self.native_mounts.wants_display_tick()
+            && self.synchronized.is_none_or(|revision| self.presentation.presented_revision(revision))
+        {
+            self.set_frame_clock_activity(FrameClockActivity::Idle);
+        }
+    }
+
+    pub fn outlines_ready(&mut self, registration: WakeRegistration) {
+        if self.presentation.surface_generation() == registration.surface_generation && self.outlines.accepts_wake(registration) {
+            self.request_frame();
+        }
+    }
+
+    pub fn request_frame(&mut self) {
+        if self.suspended {
+            return;
+        }
+        if self.externally_paced() {
+            let activity = if self.continuous_input || self.live_resize || self.pending_resize {
+                FrameClockActivity::Interactive
+            } else {
+                FrameClockActivity::Standard
+            };
+            self.set_frame_clock_activity(activity);
+        } else {
+            self.os.request_redraw();
+        }
+    }
+
+    fn set_frame_clock_activity(&mut self, activity: FrameClockActivity) {
+        self.clock_activity = activity;
+        self.pacing.set_cadence(activity.cadence());
+        if let Some(presentation) = self.os.presentation() {
+            presentation.set_frame_clock_activity(activity);
+        }
+    }
+
+    fn configure_needed(&self) -> bool {
+        !self.suspended
+            && !self.requested_size.contains(&0)
+            && (!self.presentation.ready(self.requested_size) || self.surface_info.is_none_or(|info| info.extent != self.requested_extent))
+    }
+
+    pub fn mark_resize(&mut self) {
+        self.pending_resize = true;
+        self.request_frame();
+    }
+
+    fn resize_supersedes_frame(&self) -> bool {
+        self.pending_resize && (self.os.physical_size() != self.requested_size || self.os.in_live_resize() != self.live_resize)
+    }
+
+    pub(super) fn frame_backpressure(&self) -> octara_core::model::surface::frame_pacing::FrameBackpressure {
+        self.pacing.backpressure()
+    }
+
+    pub fn resize_pending(&self) -> bool {
+        self.pending_resize || self.os.physical_size() != self.requested_size
+    }
+
+    /// Coalesce drag updates at the display clock and publish the final size as soon as possible.
+    pub fn resize_for_frame(&mut self, display_target: Option<DisplayPulse>) -> bool {
+        if !self.pending_resize || self.suspended {
+            return false;
+        }
+        let active = self.os.in_live_resize();
+        let ending = self.live_resize && !active;
+        let externally_paced = self.externally_paced();
+        let trigger = if ending && !externally_paced {
+            Some(DrawTrigger::ResizeEnd(Instant::now()))
+        } else {
+            display_target.map(DrawTrigger::Display)
+        };
+        if trigger.is_none() && externally_paced {
+            return false;
+        }
+        self.apply_resize(active, ending, trigger);
+        true
+    }
+
+    #[cfg(target_os = "ios")]
+    pub fn resize_from_layout(&mut self) -> bool {
+        if self.suspended || self.os.physical_size().contains(&0) {
+            return false;
+        }
+        self.redraw_at = None;
+        let paced = self.externally_paced();
+        self.apply_resize(false, false, (!paced).then(|| DrawTrigger::ResizeEnd(Instant::now())));
+        if paced {
+            self.request_frame();
+        }
+        true
+    }
+
+    fn apply_resize(&mut self, active: bool, ending: bool, trigger: Option<DrawTrigger>) {
+        self.pending_resize = false;
+        let size = self.os.physical_size();
+        if size != self.requested_size || active != self.live_resize {
+            self.requested_size = size;
+            self.requested_extent =
+                self.os.presentation().map_or(size, |presentation| presentation.drawable_extent(size, self.requested_extent, ending));
+        }
+        self.live_resize = active;
+        self.resize_draw = trigger;
+    }
+
+    pub fn take_resize_draw(&mut self) -> Option<DrawTrigger> {
+        if self.configure_needed() {
+            return None;
+        }
+        self.resize_draw.take()
+    }
+
+    pub fn invalidate_surface(&mut self, rebuild: bool) {
+        self.presentation.invalidate(rebuild);
+        self.gpu_wake = None;
+        self.prepared = None;
+        self.outlines.clear();
+        self.motion_at = None;
+        self.motion_due = false;
+        self.surface_info = None;
+        if !self.live_resize {
+            self.requested_extent = self.requested_size;
+        }
+        if rebuild {
+            self.pacing.reset();
+            self.resize_draw = None;
+            if let Some(presentation) = self.os.presentation() {
+                presentation.reset_surface_pacing();
+            }
+        }
+        self.abandon_native_view_frame();
+    }
+
+    fn abandon_native_view_frame(&mut self) {
+        self.pending_module_views.abandon();
+    }
+
+    pub fn set_suspended(&mut self, suspended: bool) {
+        self.suspended = suspended;
+        if suspended {
+            self.invalidate_surface(true);
+            self.set_frame_clock_activity(FrameClockActivity::Paused);
+        }
+        if let Some(scene) = self.os.scene() {
+            scene.set_suspended(suspended);
+        } else if suspended {
+            self.os.text_input().focused(false);
+        }
+    }
+
+    pub fn configure(&mut self, device: &Arc<RenderDevice>, generation: &Arc<DeviceGeneration>) -> Result<bool, String> {
+        if !self.can_configure(Instant::now()) {
+            return Ok(true);
+        }
+        let extent = self.requested_extent;
+        if self.surface_info.is_none_or(|info| info.extent != extent) {
+            if self.os.presentation().is_some_and(|presentation| !presentation.surface_will_reconfigure()) {
+                self.redraw_at = Some(Instant::now() + Duration::from_millis(8));
+                return Ok(false);
+            }
+            if self.presentation.rebuild() {
+                self.replace_surface(device)?;
+            }
+            let Some(color) = self.surface.configure(generation, extent, self.transparent)? else {
+                self.redraw_at = Some(Instant::now() + Duration::from_millis(8));
+                return Ok(false);
+            };
+            self.surface_info = Some(SurfaceInfo { color, extent });
+        }
+        self.presentation.configure(self.requested_size);
+        self.redraw_at = None;
+        Ok(true)
+    }
+
+    pub fn synchronize_native(&mut self, runtime: &mut AppRuntime, dispatcher: &ModuleDispatcher) {
+        let mut changes = std::mem::take(&mut self.native_changes);
+        runtime.with_host_engine_mut::<SceneProjector, _>(self.id, |_, engine| engine.take_native_changes(&mut changes));
+        self.apply_native_changes(changes.drain(..), runtime, dispatcher);
+        self.native_changes = changes;
+    }
+
+    fn apply_native_changes(
+        &mut self,
+        changes: impl Iterator<Item = NativeChange>,
+        runtime: &mut AppRuntime,
+        dispatcher: &ModuleDispatcher,
+    ) {
+        for change in changes {
+            match change {
+                NativeChange::Place { .. } => {}
+                NativeChange::Destroy { id } => {
+                    self.text_inputs.unmount(id);
+                    self.os.retire_native_overlay(id);
+                    if let Some((view, placed)) = self.native_mounts.retire(id) {
+                        self.pending_module_views.retire(id, view, placed);
+                    }
+                }
+                NativeChange::Create { id, ref kind, slot, .. } => {
+                    let surface = self.os.native_view_surface(id, kind, slot).with_role(self.role);
+                    if let Err(error) = self.native_mounts.apply_change(&change, surface, runtime.native_views_mut(), dispatcher) {
+                        self.os.retire_native_overlay(id);
+                        runtime.report_native_view_mount_error(&error);
+                    } else if let Some(focused) = self.native_mounts.text_input_focused(id) {
+                        self.text_inputs.mount(id);
+                        self.text_inputs.observe_focus(id, focused);
+                    }
+                }
+                NativeChange::Update { .. } => {
+                    let surface = self.os.host_surface().with_role(self.role);
+                    if let Err(error) = self.native_mounts.apply_change(&change, surface, runtime.native_views_mut(), dispatcher) {
+                        runtime.report_native_view_mount_error(&error);
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn synchronize(&mut self, runtime: &SurfaceRuntime, frame: &ProjectionCommit) {
+        self.synchronized = Some(frame.number);
+        let transparent = transparent_background(&runtime.presentation().theme) || frame.requires_alpha;
+        if transparent != self.transparent {
+            self.transparent = transparent;
+            self.os.set_transparent(transparent);
+            self.invalidate_surface(false);
+        }
+        self.synchronize_editor(runtime);
+        self.synchronize_cursor(runtime);
+        if let Some(scene) = self.os.scene() {
+            scene.sync_back(runtime.back_target());
+        }
+        self.request_frame();
+        if let octara::SurfaceKind::Sheet { spec, .. } = &runtime.options().kind
+            && (spec.detents.contains(&octara::SheetDetent::FitContent) || spec.selected_detent == Some(octara::SheetDetent::FitContent))
+            && let Some(height) = runtime.content_height()
+        {
+            self.os.update_surface_content_height(height);
+        }
+    }
+
+    pub fn synchronize_editor(&mut self, runtime: &SurfaceRuntime) {
+        let frame = runtime.host_engine::<SceneProjector>().and_then(SceneProjector::submitted).map(|(_, publication)| publication);
+        let editor = EditorSession::active(runtime.tree());
+        let active = editor.as_ref().map(|session| {
+            let editor = session.editor();
+            let frame = frame.filter(|frame| frame.editor_stamp.is_some_and(|(id, _)| id == session.id()));
+            ActiveEditorView {
+                session: session.id(),
+                document_rev: editor.document_rev(),
+                value: editor.value(),
+                selection: editor.selection(),
+                composition: editor.composition(),
+                editor,
+                multiline: editor.multiline,
+                secure: editor.is_secure(),
+                caret: frame.and_then(|frame| frame.editor_caret),
+                geometry: frame
+                    .filter(|frame| frame.editor_stamp == Some((session.id(), editor.document_rev())))
+                    .and_then(|frame| frame.editor_geometry.as_ref()),
+            }
+        });
+        self.os.text_input().sync_text_input(active.as_ref());
+    }
+
+    pub fn blur_native_text_input(&mut self) {
+        self.text_inputs.refresh_focus(|id| self.native_mounts.text_input_focused(id).unwrap_or(false));
+        if let Some(id) = self.text_inputs.background_tap() {
+            self.native_mounts.set_focus(id, false);
+        }
+    }
+
+    pub fn synchronize_cursor(&mut self, runtime: &SurfaceRuntime) {
+        let hit = self.pointer.and_then(|pos| runtime.hit_test(pos)).and_then(|target| target.hit.node());
+        let cursor = resolve_cursor(runtime.tree(), hit);
+        if cursor != self.cursor {
+            self.os.set_cursor(cursor);
+            self.cursor = cursor;
+        }
+    }
+
+    pub fn take_retry(&mut self, now: Instant) -> bool {
+        if self.redraw_at.is_some_and(|deadline| deadline <= now) {
+            self.redraw_at = None;
+            return true;
+        }
+        false
+    }
+
+    pub fn retire(&mut self) {
+        self.set_suspended(true);
+        self.os.close();
+        for (_, cancel) in self.request_cleanup.drain() {
+            cancel();
+        }
+        self.native_mounts.clear();
+    }
+
+    pub fn deadline(&self) -> Option<Instant> {
+        self.redraw_at.into_iter().chain(self.motion_at).min()
+    }
+}
+
+impl Drop for SurfaceSession {
+    fn drop(&mut self) {
+        self.set_frame_clock_activity(FrameClockActivity::Paused);
+        for (_, cancel) in self.request_cleanup.drain() {
+            cancel();
+        }
+    }
+}
+
+fn acquisition_retry_deadline(
+    acquisition: &DrawableAcquisition,
+    now: Instant,
+    externally_paced: bool,
+    interval: Duration,
+) -> Option<Instant> {
+    match acquisition {
+        DrawableAcquisition::RetryAfter(delay) => now.checked_add(*delay),
+        DrawableAcquisition::Retry if !externally_paced => now.checked_add(interval),
+        _ => None,
+    }
+}
+
+pub(crate) fn transparent_background(theme: &Theme) -> bool {
+    theme.get(ColorToken::Canvas).components[3] < 1.0
+}
+
+#[cfg(test)]
+mod tests;

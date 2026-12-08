@@ -1,0 +1,29 @@
+[package]
+name = "octara-projects-desktop"
+description = "Native launcher for Octara Projects."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish = false
+
+[package.metadata.octara]
+entry = "octara_projects_desktop::startup"
+
+[dependencies]
+octara.workspace = true
+octara-host-native.workspace = true
+octara-modules = { workspace = true, features = ["platform", "picker"] }
+octara-projects = { path = ".." }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+octara-inspect.workspace = true
+octara-render-metal.workspace = true
+png.workspace = true
+
+[[bin]]
+name = "octara-projects"
+path = "src/main.rs"

@@ -1,0 +1,22 @@
+[package]
+name = "tui_agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+default = []
+pty = ["octara-tui/pty"]
+inspect = ["octara-host-tui/inspect"]
+inline-images = ["octara-host-tui/inline-images"]
+theme-files = ["octara-tui/theme-files"]
+math-symbols = ["octara-tui/math-symbols"]
+syntax-highlight = ["octara-tui/syntax-highlight"]
+
+[dependencies]
+octara.workspace = true
+octara-host-tui.workspace = true
+octara-tui = { workspace = true, features = ["markdown", "external-editor"] }
+octara-markdown = { workspace = true, features = ["composer"] }

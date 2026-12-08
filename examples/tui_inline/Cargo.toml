@@ -1,0 +1,29 @@
+[package]
+name = "tui_inline"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+default = []
+syntax-highlight = ["octara-tui/syntax-highlight"]
+
+[dependencies]
+octara.workspace = true
+octara-host-tui.workspace = true
+octara-tui = { workspace = true, features = ["markdown", "external-editor"] }
+octara-markdown = { workspace = true, features = ["composer"] }
+
+[dev-dependencies]
+unicode-segmentation.workspace = true
+unicode-width = "0.2.2"
+octara-ui.workspace = true
+
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2"
+
+[[bench]]
+name = "streaming"
+harness = false

@@ -1,0 +1,112 @@
+//! Debug command delivery and settled observations.
+
+#[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+mod paint;
+mod patch;
+
+pub(crate) use patch::apply;
+
+use crate::inspector::observe;
+use crate::protocol::devtools::{BoxModel, CausalCycle, DevtoolsSnapshot, ReactiveGraph, ReactiveKind, ReactiveNode};
+use crate::{AgentReceipt, InspectHost};
+use octara::runtime::arena::NodeKind;
+use octara::{App, SurfaceRuntime};
+use octara_core::model::scene::geometry::{Edges, Rect};
+use octara_core::model::scene::identity::SurfaceId;
+
+#[derive(Default)]
+pub(crate) struct Observations {
+    #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+    painting: std::collections::BTreeMap<SurfaceId, paint::PaintObservation>,
+}
+
+impl Observations {
+    pub(crate) fn observe(&mut self, app: &mut App, _host: &impl InspectHost, id: SurfaceId, picking: bool, receipt: &mut AgentReceipt) {
+        app.runtime_mut().enable_devtools_observation(id);
+        #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+        {
+            self.painting.retain(|&id, _| app.runtime().surface(id).is_some());
+            self.painting.entry(id).or_default().sample(app, id);
+        }
+        let runtime = app.runtime();
+        let window = runtime.surface(id).expect("validated window");
+        let world = runtime.world();
+        let nodes = world
+            .inspection_nodes(id)
+            .map(|node| ReactiveNode {
+                id: node.id.inspection_id(),
+                kind: match node.kind {
+                    NodeKind::ValueSource => ReactiveKind::Signal,
+                    NodeKind::Memo => ReactiveKind::Memo,
+                    NodeKind::ListSource => ReactiveKind::List,
+                    NodeKind::ListOp => ReactiveKind::ListView,
+                    NodeKind::RowSource => ReactiveKind::Row,
+                    NodeKind::TextBuffer => ReactiveKind::TextBuffer,
+                    NodeKind::Structure => ReactiveKind::Structure,
+                    NodeKind::Binding => ReactiveKind::Binding,
+                    NodeKind::Watch => ReactiveKind::Watch,
+                },
+                sources: node.sources.into_iter().map(|id| id.inspection_id()).collect(),
+                target: window.devtools_binding_target(node.id),
+            })
+            .collect();
+        let cycle = world.inspected_cycle(id).map(|cycle| {
+            let ids = |ids: &[octara::runtime::ReactiveId]| ids.iter().map(|id| id.inspection_id()).collect();
+            CausalCycle {
+                delivered: cycle.receipt.delivered,
+                handled: cycle.receipt.handled,
+                rounds: cycle.receipt.rounds,
+                writes: ids(&cycle.writes),
+                early_cutoffs: ids(&cycle.early_cutoffs),
+                bindings: ids(&cycle.bindings),
+            }
+        });
+        let observation = DevtoolsSnapshot {
+            hovered: window.devtools_hovered(),
+            nodes: boxes(window),
+            graph: ReactiveGraph { nodes, cycle },
+            ..DevtoolsSnapshot::default()
+        };
+        #[cfg(all(feature = "native", not(target_arch = "wasm32")))]
+        let observation = {
+            let mut observation = observation;
+            self.painting[&id].write(window, &mut observation);
+            observation
+        };
+        receipt.telemetry = window.frame_telemetry().map(|history| history.snapshot());
+        receipt.devtools = Some(observation);
+        observe(app, id, picking, receipt);
+    }
+}
+
+fn boxes(window: &SurfaceRuntime) -> Vec<BoxModel> {
+    let tree = window.tree();
+    tree.subtree(tree.root())
+        .filter(|&node| tree.is_live(node))
+        .filter_map(|node| {
+            let layout = window.geometry(node)?;
+            let border = window.devtools_node_bounds(node).unwrap_or(layout.rect);
+            let details = window.devtools_layout(node);
+            let padding = inset(border, layout.border);
+            let content = inset(padding, layout.padding);
+            Some(BoxModel {
+                target: tree.guard(node),
+                border,
+                padding,
+                content,
+                contain: tree.layout_style_ref(node).contain,
+                tracks: details.tracks,
+                missing_symbol: window.devtools_missing_symbol(node),
+            })
+        })
+        .collect()
+}
+
+fn inset(rect: Rect, edges: Edges) -> Rect {
+    Rect::new(
+        rect.x + edges.left,
+        rect.y + edges.top,
+        (rect.w - edges.left - edges.right).max(0.0),
+        (rect.h - edges.top - edges.bottom).max(0.0),
+    )
+}

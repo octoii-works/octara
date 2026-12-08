@@ -1,0 +1,74 @@
+//! A platform web view (WKWebView on macOS; a placeholder box headless), placed with the
+//! frame: it scrolls and clips with the page.
+
+use super::section;
+use octara::prelude::*;
+use octara_modules::webview::{WebViewEvent, WebViewProps, view as web_view};
+use octara_ui::button;
+
+#[ui]
+pub fn view(cx: &mut BuildCx<'_>) -> El {
+    let page = cx.signal(0usize);
+    let page_title = cx.signal(String::new());
+    let loaded = cx.signal(0u32);
+    let section = section("Web view");
+    let web = web_view(move |r: &mut ReadCx<'_>| {
+        let (title, color) = [("First page", "#6366f1"), ("Second page", "#ec4899")][r.get(page)];
+        WebViewProps::html(format!(
+            "<html><head><title>{title}</title></head>\
+             <body style='margin:0;font:15px -apple-system;display:grid;place-items:center;height:100vh;background:{color};color:white'>\
+             <div><h2>{title}</h2><p>HTML in a native web view.</p></div></body></html>"
+        ))
+    })
+    .test_id("web")
+    .label("Web page")
+    .on_typed_native::<WebViewEvent>(move |w, _, event| match event {
+        WebViewEvent::Navigation(state) => {
+            w.set_if_changed(page_title, state.title.clone().unwrap_or_default());
+        }
+        WebViewEvent::Loaded { .. } => w.update(loaded, |n| *n += 1),
+        _ => {}
+    })
+    .width(360)
+    .height(160)
+    .corner_radius(RadiusToken::ExtraLarge);
+    let section = if std::env::var_os("OCTARA_WEB_PLACEMENT_PROBE").is_some_and(|enabled| enabled == "1") {
+        let moved = cx.signal(false);
+        let marker = cx.signal(false);
+        // Move only the native view to confirm that a capture can detect mismatched versions.
+
+        section
+            .on_command("web.move-native", move |w| w.update(moved, |v| *v = !*v))
+            .child(
+                hstack()
+                    .position(Position::Relative)
+                    .width(fraction(1.0))
+                    .height(160)
+                    .child(
+                        hstack()
+                            .test_id("web-marker")
+                            .size(28)
+                            .background(move |r: &mut ReadCx<'_>| if r.get(marker) { rgb(0x00ff00) } else { rgb(0xff0000) }),
+                    )
+                    .child(web.position(Position::Absolute).top(0).style_with(move |r, s| s.left(if r.get(moved) { 168.0 } else { 52.0 }))),
+            )
+            .child(button("Move web view").test_id("move_web").on_tap(move |w| {
+                let right = !w.get(moved);
+                w.set(moved, right);
+                w.set(marker, right);
+            }))
+    } else {
+        section.child(web)
+    };
+    section.child(
+        hstack()
+            .spacing(spacing_steps(3.0))
+            .align(octara::Align::Center)
+            .child(button("Other page").test_id("other_page").on_tap(move |w| w.update(page, |page| *page = 1 - *page)))
+            .child(
+                text(move |r: &mut ReadCx<'_>| format!("“{}”, loaded {} times", r.get(page_title), r.get(loaded)))
+                    .font(Font::Subheadline)
+                    .test_id("web_status"),
+            ),
+    )
+}

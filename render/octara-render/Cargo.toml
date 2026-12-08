@@ -1,0 +1,29 @@
+[package]
+name = "octara-render"
+description = "Direct frame ABI, shared rendering assets, and software capture."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish = true
+links = "octara_frame_abi"
+
+[features]
+default = []
+cjk-fonts = []
+software = []
+
+[dependencies]
+color.workspace = true
+bytemuck.workspace = true
+half.workspace = true
+kurbo.workspace = true
+skrifa.workspace = true
+octara-core.workspace = true
+png.workspace = true
+
+[dev-dependencies]

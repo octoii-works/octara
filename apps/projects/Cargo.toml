@@ -1,0 +1,27 @@
+[package]
+name = "octara-projects"
+description = "The Octara Projects reference workspace and task manager."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish = false
+
+[package.metadata.octara]
+entry = "octara_projects::startup"
+
+[dependencies]
+octara.workspace = true
+octara-ui.workspace = true
+octara-headless.workspace = true
+octara-native.workspace = true
+octara-markdown = { workspace = true, features = ["composer"] }
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[dev-dependencies]
+octara-inspect.workspace = true

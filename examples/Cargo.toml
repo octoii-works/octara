@@ -1,0 +1,57 @@
+[package]
+name = "octara-examples"
+description = "Example apps, headless acceptance tests, and offscreen GPU capture."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish = false
+
+# `octara check` / `inspect` / `run` call the counter's application entry.
+[package.metadata.octara]
+entry = "octara_examples::apps::counter_app"
+
+[features]
+system-fonts = ["octara-pipeline/system-fonts"]
+
+[dependencies]
+octara-modules = { workspace = true, features = ["picker", "webview"] }
+octara.workspace = true
+octara-inspect.workspace = true
+octara-ui.workspace = true
+octara-headless.workspace = true
+octara-markdown = { workspace = true, features = ["composer", "math", "media"] }
+octara-pipeline = { workspace = true, features = ["paint"] }
+octara-render = { workspace = true, features = ["cjk-fonts"] }
+png.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+octara-render-metal.workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "android"))'.dependencies]
+octara-render-vulkan.workspace = true
+
+[dev-dependencies]
+octara-core.workspace = true
+octara-render = { workspace = true, features = ["software"] }
+
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dev-dependencies]
+ash = "0.38.0"
+tempfile.workspace = true
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2.workspace = true
+objc2-foundation.workspace = true
+objc2-metal.workspace = true
+
+[[bin]]
+name = "bench"
+path = "src/bin/bench.rs"
+
+[[bin]]
+name = "screenshot"
+path = "src/bin/screenshot.rs"

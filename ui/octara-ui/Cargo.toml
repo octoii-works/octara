@@ -1,0 +1,55 @@
+[package]
+name = "octara-ui"
+description = "Themed controls, headless interaction parts, control glyphs, and SVG utilities for Octara."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish = true
+autotests = false
+
+[features]
+svg = ["octara-core/svg"]
+devtools = ["dep:octara-inspect", "dep:serde_json", "dep:tempfile"]
+
+[dependencies]
+octara.workspace = true
+octara-core.workspace = true
+octara-headless.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+octara-inspect = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+tempfile = { workspace = true, optional = true }
+
+[dev-dependencies]
+octara-inspect.workspace = true
+octara-pipeline = { workspace = true, features = ["paint"] }
+octara-render.workspace = true
+png.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dev-dependencies]
+octara-render-metal.workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "android"))'.dev-dependencies]
+octara-render-vulkan.workspace = true
+
+[[test]]
+name = "busy_button"
+
+[[test]]
+name = "devtools_hud"
+
+[[test]]
+name = "selection_indicator"
+
+[[test]]
+name = "slide_over"
+
+[[test]]
+name = "theme_pack"

@@ -1,0 +1,15 @@
+[package]
+name = "octara-headless"
+description = "Unstyled interaction parts for Octara."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish = true
+
+[dependencies]
+octara = { path = "../octara", version = "0.8.0", default-features = false }

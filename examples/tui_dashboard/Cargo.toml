@@ -1,0 +1,16 @@
+[package]
+name = "tui_dashboard"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+inspect = ["octara-host-tui/inspect"]
+inline-images = ["octara-host-tui/inline-images"]
+
+[dependencies]
+octara.workspace = true
+octara-host-tui.workspace = true
+octara-tui.workspace = true

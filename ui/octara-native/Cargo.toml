@@ -1,0 +1,19 @@
+[package]
+name = "octara-native"
+description = "Explicit native controls, system modals, and window chrome for Octara."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme.workspace = true
+keywords.workspace = true
+categories.workspace = true
+publish = true
+
+[dependencies]
+octara.workspace = true
+octara-headless.workspace = true
+
+[dev-dependencies]
+octara-inspect = { workspace = true, features = ["software"] }

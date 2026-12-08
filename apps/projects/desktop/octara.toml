@@ -1,0 +1,5 @@
+[modules."octara.picker"]
+photo_library_usage_description = "Select photos to attach to an Octara Projects task."
+
+[schemes]
+custom = ["octara-projects"]
