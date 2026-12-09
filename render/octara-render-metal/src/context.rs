@@ -135,6 +135,11 @@ fn validate_device(device: &Device) -> Result<(), MetalError> {
     if (os.majorVersion, os.minorVersion) < required {
         return Err(MetalError::unsupported(format!("Metal 3.2 requires {floor} or later")));
     }
+    #[cfg(all(target_os = "ios", target_abi = "sim"))]
+    if !device.supportsFamily(MTLGPUFamily::Apple2) {
+        return Err(MetalError::unsupported(format!("Apple2 or newer iOS simulator GPU is required. Found {}", device.name())));
+    }
+    #[cfg(not(all(target_os = "ios", target_abi = "sim")))]
     if !device.supportsFamily(MTLGPUFamily::Apple7) || !device.hasUnifiedMemory() {
         return Err(MetalError::unsupported(format!("Apple7 or newer unified-memory hardware is required. Found {}", device.name())));
     }

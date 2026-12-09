@@ -18,9 +18,16 @@ pub enum SubmitBackend {
 }
 
 impl SubmitBackend {
-    /// Whether the installed operating system provides the Metal 4 API.
+    /// Whether the installed operating system and GPU provide the Metal 4 API.
     pub fn metal4_available() -> bool {
-        objc2::available!(macos = 26.0, ios = 26.0)
+        #[cfg(all(target_os = "ios", target_abi = "sim"))]
+        {
+            false
+        }
+        #[cfg(not(all(target_os = "ios", target_abi = "sim")))]
+        {
+            objc2::available!(macos = 26.0, ios = 26.0)
+        }
     }
 
     pub(crate) fn preferred() -> Self {

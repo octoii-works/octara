@@ -4,7 +4,7 @@ use crate::{
     MetalError,
     external::{MetalImage, MetalTextureCache, PlanarImage},
     media::{ImageReadiness, ImageResources, PreparedImage},
-    residency::Residency,
+    residency::{Residency, ResidencySetRef},
     submit::Queue,
     target::{self, Buffer, Device, Library, Texture},
 };
@@ -129,7 +129,7 @@ impl Assets {
         self.images.readiness()
     }
 
-    pub(crate) fn residency_set(&self) -> &ProtocolObject<dyn MTLResidencySet> {
+    pub(crate) fn residency_set(&self) -> &ResidencySetRef {
         self.residency.set()
     }
 
@@ -164,7 +164,7 @@ impl Assets {
         let (width, height, pixels): (_, _, &[u8]) =
             if frame.width == 0 || frame.height == 0 { (1, 1, &[0; 4]) } else { (frame.width, frame.height, &frame.rgba) };
         let image = ImageAsset::Prepared(self.images.prepare(device, width as usize, height as usize, pixels)?);
-        self.insert(key, image)
+        self.insert(device, key, image)
     }
 
     fn external_slot(&mut self, device: &Device, handle: &ExternalTextureHandle) -> Result<Arc<TextureSlot>, MetalError> {
@@ -173,7 +173,7 @@ impl Assets {
             return Ok(slot);
         }
         let image = self.external(device, handle)?;
-        self.insert(key, image)
+        self.insert(device, key, image)
     }
 
     fn external(&self, device: &Device, handle: &ExternalTextureHandle) -> Result<ImageAsset, MetalError> {
@@ -200,7 +200,7 @@ impl Assets {
         Some(slot)
     }
 
-    fn insert(&mut self, key: AssetKey, image: ImageAsset) -> Result<Arc<TextureSlot>, MetalError> {
+    fn insert(&mut self, device: &Device, key: AssetKey, image: ImageAsset) -> Result<Arc<TextureSlot>, MetalError> {
         let needs_chroma = image.textures().len() == 2;
         if self.free.len() < 1 + usize::from(needs_chroma) {
             if let ImageAsset::Prepared(prepared) = &image {
@@ -210,16 +210,16 @@ impl Assets {
         }
         let index = self.free.pop().expect("available primary slot");
         let chroma = needs_chroma.then(|| self.free.pop().expect("available chroma slot"));
-        self.publish(&image, index, chroma);
+        self.publish(device, &image, index, chroma);
         let slot = Arc::new(TextureSlot { index });
         self.cache.insert(key, Asset { image, slot: *slot, chroma, lease: Arc::downgrade(&slot) });
         Ok(slot)
     }
 
-    fn publish(&mut self, image: &ImageAsset, index: u32, chroma: Option<u32>) {
+    fn publish(&mut self, device: &Device, image: &ImageAsset, index: u32, chroma: Option<u32>) {
         for (texture, slot) in image.textures().iter().zip([Some(index), chroma].into_iter().flatten()) {
             // SAFETY: The binding has just been allocated and cannot be read by a submitted frame.
-            unsafe { self.table.contents().cast::<MTLResourceID>().as_ptr().add(slot as usize).write(texture.gpuResourceID()) };
+            unsafe { target::write_texture_id(device, &self.table, slot as usize * size_of::<MTLResourceID>(), texture) };
             let pins = self.texture_pins.entry(ptr::from_ref(&**texture).addr()).or_default();
             if *pins == 0 {
                 self.residency.add(ProtocolObject::from_ref(&**texture));

@@ -107,20 +107,24 @@ impl MetalDrawableTarget {
             .filter(|window| Arc::ptr_eq(&window.generation, &generation))
             .ok_or("the drawable's Metal window is no longer available")?;
         let stages = self.stages.take().map(StageProbe::new).map(Arc::new);
-        let scanout_progress = progress.clone();
-        let scanout_stages = stages.clone();
-        let present = RcBlock::new(move |value: NonNull<ProtocolObject<dyn MTLDrawable>>| {
-            // SAFETY: Metal holds the drawable alive across the callback.
-            let drawable = unsafe { value.as_ref() };
-            let time = drawable.presentedTime();
-            let timestamp = (time.is_finite() && time > 0.0).then(|| (time * 1_000_000_000.0).round() as u64);
-            scanout_progress.record_scanout(timestamp);
-            if let Some(stages) = &scanout_stages {
-                stages.update(None, Some(time));
-            }
-        });
-        // SAFETY: Metal copies the block and all captured values are thread-safe.
-        unsafe { self.drawable.addPresentedHandler(RcBlock::as_ptr(&present)) };
+        let has_presented_handler: bool =
+            unsafe { objc2::msg_send![&*self.drawable, respondsToSelector: objc2::sel!(addPresentedHandler:)] };
+        if has_presented_handler {
+            let scanout_progress = progress.clone();
+            let scanout_stages = stages.clone();
+            let present = RcBlock::new(move |value: NonNull<ProtocolObject<dyn MTLDrawable>>| {
+                // SAFETY: Metal holds the drawable alive across the callback.
+                let drawable = unsafe { value.as_ref() };
+                let time = drawable.presentedTime();
+                let timestamp = (time.is_finite() && time > 0.0).then(|| (time * 1_000_000_000.0).round() as u64);
+                scanout_progress.record_scanout(timestamp);
+                if let Some(stages) = &scanout_stages {
+                    stages.update(None, Some(time));
+                }
+            });
+            // SAFETY: Metal copies the block and all captured values are thread-safe.
+            unsafe { self.drawable.addPresentedHandler(RcBlock::as_ptr(&present)) };
+        }
         let complete = {
             let progress = progress.clone();
             let submission = generation.begin_submission();
@@ -129,8 +133,18 @@ impl MetalDrawableTarget {
                 let gpu = if start > 0.0 { Duration::try_from_secs_f64(end - start).ok() } else { None };
                 let fallback_ns = (end.is_finite() && end > 0.0).then(|| (end * 1_000_000_000.0).round() as u64);
                 progress.complete_with_fallback(gpu, fallback_ns);
+                if !has_presented_handler && feedback.is_ok() {
+                    progress.record_scanout(fallback_ns);
+                }
                 if let Some(stages) = &stages {
-                    stages.update(Some((start, end)), feedback.is_err().then_some(0.0));
+                    let presented = if feedback.is_err() {
+                        Some(0.0)
+                    } else if !has_presented_handler {
+                        Some(end)
+                    } else {
+                        None
+                    };
+                    stages.update(Some((start, end)), presented);
                 }
                 if let Err(failure) = feedback {
                     progress.record_scanout(None);

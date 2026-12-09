@@ -17,7 +17,7 @@ pub(crate) use pipeline::Pipelines;
 
 use crate::{
     MetalError, RenderDevice, SubmitBackend, SubmitTiming, external,
-    residency::Residency,
+    residency::{Residency, ResidencySetRef},
     submit::{FrameEncoder, Prepared, Queue, ReadbackCopy, SubmitResult, SubmitStatus, metal3::Metal3Frame, metal4::Metal4Window},
     target::{self, Buffer, Device, Texture},
 };
@@ -302,7 +302,7 @@ impl MetalFrameSession {
         view: FrameView<'_>,
         assets: &FrameAssets,
         clear: [f64; 4],
-        target_residency: Option<&ProtocolObject<dyn MTLResidencySet>>,
+        target_residency: Option<&ResidencySetRef>,
         readback: Option<ReadbackCopy<'_>>,
     ) -> Result<MetalDirectFrameStats, MetalError> {
         self.record_frame(target, FrameInput::Ram(view), assets, clear, target_residency, readback)
@@ -314,7 +314,7 @@ impl MetalFrameSession {
         source: FrameInput<'_>,
         assets: &FrameAssets,
         clear: [f64; 4],
-        target_residency: Option<&ProtocolObject<dyn MTLResidencySet>>,
+        target_residency: Option<&ResidencySetRef>,
         readback: Option<ReadbackCopy<'_>>,
     ) -> Result<MetalDirectFrameStats, MetalError> {
         if !self.ready_for_frame() {
@@ -485,8 +485,8 @@ struct Drawing<'a> {
     assets: &'a FrameAssets,
     slot: &'a FrameSlot,
     target: &'a Texture,
-    target_residency: Option<&'a ProtocolObject<dyn MTLResidencySet>>,
-    mapped_residency: Option<&'a ProtocolObject<dyn MTLResidencySet>>,
+    target_residency: Option<&'a ResidencySetRef>,
+    mapped_residency: Option<&'a ResidencySetRef>,
     clear: [f64; 4],
     pipelines: &'a Pipelines,
 }

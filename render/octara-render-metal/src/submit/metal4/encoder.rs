@@ -1,6 +1,7 @@
 //! Concrete Metal 4 adapters for the shared frame encoder.
 
-use super::{Compute, Event, Metal4Frame, ResidentSet, bindings::Table};
+use super::{Compute, Event, Metal4Frame, bindings::Table};
+use crate::residency::ResidencySetRef;
 use crate::{
     MetalError,
     submit::{Buffer, ComputeEncoder, ComputePipeline, Fence, FrameEncoder, RenderEncoder, RenderPipeline, Texture, TextureUpload},
@@ -118,8 +119,11 @@ impl<'window> FrameEncoder for Metal4Frame<'window> {
         self.retain_allocation(allocation);
     }
 
-    fn use_residency(&self, residency: &ResidentSet) {
+    fn use_residency(&self, residency: &ResidencySetRef) {
+        #[cfg(not(all(target_os = "ios", target_abi = "sim")))]
         self.slot.command.useResidencySet(residency);
+        #[cfg(all(target_os = "ios", target_abi = "sim"))]
+        let _ = residency;
     }
 
     fn wait_event(&self, event: &Event, value: u64) {

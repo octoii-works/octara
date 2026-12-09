@@ -137,9 +137,12 @@ impl ClipMasks {
         }
 
         for (index, (&(clip, stop), image)) in self.ids.iter().zip(&self.images).enumerate() {
-            let entry = MaskEntry { texture: image.gpuResourceID(), clip, stop };
-            // SAFETY: This retired slot owns the reserved and aligned table entry.
-            unsafe { self.table.contents().cast::<MaskEntry>().as_ptr().add(index).write(entry) };
+            // SAFETY: This retired slot owns the reserved and aligned table entry; `texture` is at offset 0.
+            unsafe {
+                let entry = MaskEntry { texture: std::mem::zeroed(), clip, stop };
+                self.table.contents().cast::<MaskEntry>().as_ptr().add(index).write(entry);
+                target::write_texture_id(device, &self.table, index * size_of::<MaskEntry>(), image);
+            }
         }
         write(
             &self.root,

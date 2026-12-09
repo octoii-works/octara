@@ -249,13 +249,17 @@ impl ResourceSlot {
         let image_ids: Vec<_> = live.images.iter().map(|image| image.index).collect();
         grow(device, residency, &mut self.curves, cast_slice(&curves))?;
         grow(device, residency, &mut self.image_ids, cast_slice(&image_ids))?;
-        // SAFETY: A zero resource ID means an unbound table entry. Every sampled page is validated.
-        let mut pages = [unsafe { std::mem::zeroed::<MTLResourceID>() }; ATLAS_PAGES as usize];
-        for (id, texture) in &live.pages {
-            pages[*id as usize] = texture.gpuResourceID();
+        // SAFETY: The retired slot owns `page_table`; zeroing marks unbound pages before writing live handles.
+        unsafe {
+            std::ptr::write_bytes(
+                self.page_table.contents().cast::<u8>().as_ptr(),
+                0,
+                ATLAS_PAGES as usize * size_of::<MTLResourceID>(),
+            );
+            for (id, texture) in &live.pages {
+                target::write_texture_id(device, &self.page_table, *id as usize * size_of::<MTLResourceID>(), texture);
+            }
         }
-        // SAFETY: The slot has retired and the table was sized for exactly these resource IDs.
-        unsafe { std::ptr::copy_nonoverlapping(pages.as_ptr(), self.page_table.contents().cast::<MTLResourceID>().as_ptr(), pages.len()) };
 
         for (_, curve) in &live.curves {
             for buffer in [&curve.bands, &curve.curves, &curve.indices] {

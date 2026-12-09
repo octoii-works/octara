@@ -180,6 +180,7 @@ impl Project {
         }
         let lib = self
             .targets("lib")
+            .chain(self.targets("rlib"))
             .next()
             .and_then(|t| t["name"].as_str())
             .ok_or_else(|| {
@@ -212,5 +213,42 @@ impl Project {
             native: dependency(dep, Some("hosts/octara-host-native")),
             web: dependency(dep, Some("hosts/octara-host-web")),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::process::ExitStatus;
+
+    #[test]
+    fn runner_accepts_rlib_combined_with_staticlib() {
+        let metadata = serde_json::json!({
+            "workspace_root": "/tmp/ws",
+            "target_directory": "/tmp/ws/target",
+            "packages": [{
+                "name": "octoii-ios",
+                "version": "0.1.0",
+                "id": "path+file:///tmp/ws/octoii-ios#0.1.0",
+                "manifest_path": "/tmp/ws/octoii-ios/Cargo.toml",
+                "metadata": { "octara": { "entry": "octoii_ios::startup" } },
+                "targets": [{
+                    "name": "octoii-ios",
+                    "kind": ["staticlib", "rlib"],
+                    "crate_types": ["staticlib", "rlib"]
+                }],
+                "dependencies": [{
+                    "name": "octara",
+                    "req": "^0.8.0",
+                    "kind": null
+                }]
+            }]
+        });
+        let target = find_using(None, Some("octoii-ios"), |_| {
+            Ok(Output { status: ExitStatus::default(), stdout: metadata.to_string().into_bytes(), stderr: Vec::new() })
+        })
+        .expect("rlib + staticlib target should be recognized as a library");
+        assert_eq!(target.lib, "octoii_ios");
+        assert_eq!(target.entry, "octoii_ios::startup");
     }
 }

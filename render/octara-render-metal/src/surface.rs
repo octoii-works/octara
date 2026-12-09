@@ -3,16 +3,19 @@
 mod drawable;
 pub use drawable::{MetalDrawableTarget, MetalFrameReport, MetalFrameTimestamps};
 
+#[cfg(not(all(target_os = "ios", target_abi = "sim")))]
+use crate::SubmitBackend;
 use crate::{
-    MappedMetalFrame, MappedMetalFrameWriter, MetalFrameSession, RenderDevice, SubmitBackend,
+    MappedMetalFrame, MappedMetalFrameWriter, MetalFrameSession, RenderDevice,
     direct::{FrameInput, MappedPool},
+    residency::SharedResidency,
 };
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{MainThreadMarker, msg_send};
 use objc2_core_foundation::CGSize;
 use objc2_core_graphics::{CGColorSpace, kCGColorSpaceExtendedLinearDisplayP3, kCGColorSpaceSRGB};
-use objc2_metal::{MTLPixelFormat, MTLResidencySet, MTLTexture};
+use objc2_metal::{MTLPixelFormat, MTLTexture};
 use objc2_quartz_core::{CAMetalDrawable, CAMetalLayer, CATransaction};
 use octara_core::model::{inspect::memory::MemoryPressure, surface::surface::WindowColorSpace};
 use octara_render::{
@@ -258,7 +261,11 @@ impl RenderSurface {
         if slot.as_ref().is_none_or(|window| !Arc::ptr_eq(&window.generation, generation)) {
             let mut state = MetalFrameSession::new(context.clone()).map_err(|error| GpuError::Encode(error.to_string()))?;
             state.set_pressure(self.pressure.get());
-            let drawable_residency = (context.submit_backend() == SubmitBackend::Metal4).then(|| self.layer.residencySet());
+            #[cfg(not(all(target_os = "ios", target_abi = "sim")))]
+            let drawable_residency =
+                (context.submit_backend() == SubmitBackend::Metal4).then(|| SharedResidency::new(&self.layer.residencySet()));
+            #[cfg(all(target_os = "ios", target_abi = "sim"))]
+            let drawable_residency = None;
             *slot = Some(Window { generation: generation.clone(), state, progress: ProgressPool::default(), drawable_residency });
         }
         let window = slot.as_mut().expect("Metal direct frame state");
@@ -268,7 +275,7 @@ impl RenderSurface {
         }
         let clear = if target.color == OutputColor::SrgbOpaque { [0.0, 0.0, 0.0, 1.0] } else { [0.0; 4] };
         let stats = state
-            .record_frame(&texture, source, assets, clear, window.drawable_residency.as_deref(), None)
+            .record_frame(&texture, source, assets, clear, window.drawable_residency.as_ref().map(SharedResidency::set), None)
             .map_err(|error| GpuError::Encode(error.to_string()))?;
         let stamp = parameters.stamp;
         let profile = FrameProfile {
@@ -328,7 +335,7 @@ pub(super) struct Window {
     generation: Arc<DeviceGeneration>,
     state: MetalFrameSession,
     progress: ProgressPool,
-    drawable_residency: Option<Retained<ProtocolObject<dyn MTLResidencySet>>>,
+    drawable_residency: Option<SharedResidency>,
 }
 
 impl RenderDevice {

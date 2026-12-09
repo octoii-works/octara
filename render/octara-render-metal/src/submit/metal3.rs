@@ -6,6 +6,7 @@ use super::{
 };
 use crate::{
     MetalError,
+    residency::ResidencySetRef,
     target::{Command, Queue},
 };
 use block2::RcBlock;
@@ -15,6 +16,8 @@ use std::{ptr::NonNull, sync::Mutex};
 
 pub(crate) struct Metal3Frame {
     command: Retained<Command>,
+    #[cfg(all(target_os = "ios", target_abi = "sim"))]
+    resident: std::cell::RefCell<Vec<crate::residency::TrackedResource>>,
 }
 
 impl Metal3Frame {
@@ -23,7 +26,11 @@ impl Metal3Frame {
         if !command.retainedReferences() {
             return Err("Metal 3 frame encoding requires a command buffer with retained references".into());
         }
-        Ok(Self { command })
+        Ok(Self {
+            command,
+            #[cfg(all(target_os = "ios", target_abi = "sim"))]
+            resident: std::cell::RefCell::new(Vec::new()),
+        })
     }
 
     pub(crate) fn finish(self) -> Result<Metal3Prepared, MetalError> {
@@ -36,14 +43,33 @@ impl FrameEncoder for Metal3Frame {
     type Render<'a> = Metal3Render;
 
     fn compute(&self) -> Result<Self::Compute<'_>, MetalError> {
-        self.command.computeCommandEncoder().map(Metal3Compute).ok_or_else(|| "Could not begin a Metal 3 compute pass".into())
+        let encoder = self.command.computeCommandEncoder().ok_or_else(|| "Could not begin a Metal 3 compute pass".to_string())?;
+        #[cfg(all(target_os = "ios", target_abi = "sim"))]
+        for resource in self.resident.borrow().iter() {
+            encoder.useResource_usage(resource.as_ref(), MTLResourceUsage::Read);
+        }
+        Ok(Metal3Compute(encoder))
     }
 
     fn render(&self, pass: &MTLRenderPassDescriptor) -> Result<Self::Render<'_>, MetalError> {
-        self.command
-            .renderCommandEncoderWithDescriptor(pass)
-            .map(Metal3Render)
-            .ok_or_else(|| "Could not begin a Metal 3 render pass".into())
+        let encoder =
+            self.command.renderCommandEncoderWithDescriptor(pass).ok_or_else(|| "Could not begin a Metal 3 render pass".to_string())?;
+        #[cfg(all(target_os = "ios", target_abi = "sim"))]
+        {
+            let color = unsafe { pass.colorAttachments().objectAtIndexedSubscript(0) }.texture();
+            let color_addr = color.as_deref().map(|tex| std::ptr::from_ref(tex).addr());
+            let depth = pass.depthAttachment().texture();
+            let depth_addr = depth.as_deref().map(|tex| std::ptr::from_ref(tex).addr());
+            let stages = MTLRenderStages::Vertex | MTLRenderStages::Fragment;
+            for resource in self.resident.borrow().iter() {
+                let addr = std::ptr::from_ref(resource.as_ref()).addr();
+                if color_addr == Some(addr) || depth_addr == Some(addr) {
+                    continue;
+                }
+                encoder.useResource_usage_stages(resource.as_ref(), MTLResourceUsage::Read, stages);
+            }
+        }
+        Ok(Metal3Render(encoder))
     }
 
     fn copy_texture(&self, texture: &Texture, pixels: &Buffer, size: MTLSize, row: usize, bytes: usize) -> Result<(), MetalError> {
@@ -83,8 +109,19 @@ impl FrameEncoder for Metal3Frame {
         Ok(())
     }
 
-    fn use_residency(&self, residency: &ProtocolObject<dyn MTLResidencySet>) {
+    fn use_residency(&self, residency: &ResidencySetRef) {
+        #[cfg(not(all(target_os = "ios", target_abi = "sim")))]
         self.command.useResidencySet(residency);
+        #[cfg(all(target_os = "ios", target_abi = "sim"))]
+        {
+            let mut resident = self.resident.borrow_mut();
+            for resource in residency.snapshot() {
+                let addr = std::ptr::from_ref(resource.as_ref()).addr();
+                if !resident.iter().any(|existing| std::ptr::from_ref(existing.as_ref()).addr() == addr) {
+                    resident.push(resource);
+                }
+            }
+        }
     }
 
     fn wait_event(&self, event: &ProtocolObject<dyn MTLSharedEvent>, value: u64) {
@@ -193,6 +230,16 @@ impl ComputeEncoder for Metal3Compute {
     }
 
     fn dispatch_threads(&self, grid: MTLSize, group: MTLSize) {
+        #[cfg(all(target_os = "ios", target_abi = "sim"))]
+        {
+            let groups = MTLSize {
+                width: grid.width.div_ceil(group.width.max(1)),
+                height: grid.height.div_ceil(group.height.max(1)),
+                depth: grid.depth.div_ceil(group.depth.max(1)),
+            };
+            self.0.dispatchThreadgroups_threadsPerThreadgroup(groups, group);
+        }
+        #[cfg(not(all(target_os = "ios", target_abi = "sim")))]
         self.0.dispatchThreads_threadsPerThreadgroup(grid, group);
     }
 

@@ -1,6 +1,6 @@
 //! Operations shared by both submission shells.
 
-use crate::MetalError;
+use crate::{MetalError, residency::ResidencySetRef};
 use objc2::runtime::ProtocolObject;
 use objc2_metal::*;
 
@@ -32,7 +32,7 @@ pub(crate) trait FrameEncoder {
     fn upload_textures(&self, staging: &Buffer, uploads: &[TextureUpload<'_>], fence: &Fence) -> Result<(), MetalError>;
     fn generate_mipmaps(&self, texture: &Texture, after: Option<&Fence>) -> Result<(), MetalError>;
     fn keep_resource(&self, _allocation: &ProtocolObject<dyn MTLAllocation>) {}
-    fn use_residency(&self, residency: &ProtocolObject<dyn MTLResidencySet>);
+    fn use_residency(&self, residency: &ResidencySetRef);
     fn wait_event(&self, event: &ProtocolObject<dyn MTLSharedEvent>, value: u64);
     fn signal_event(&self, event: &ProtocolObject<dyn MTLSharedEvent>, value: u64);
 }

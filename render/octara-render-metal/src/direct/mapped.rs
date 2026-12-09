@@ -3,7 +3,7 @@
 use super::{FrameData, Streams, frame_data::MappedMetadata};
 use crate::{
     MetalError, RenderDevice,
-    residency::Residency,
+    residency::{Residency, ResidencySetRef},
     target::{Buffer, Device},
 };
 use bytemuck::{Pod, cast_slice};
@@ -338,7 +338,7 @@ impl MappedMetalFrame {
         self.lease.pool.0.borrow().queue_id == context.submit_queue_id()
     }
 
-    pub(super) fn residence(&self) -> &ProtocolObject<dyn MTLResidencySet> {
+    pub(super) fn residence(&self) -> &ResidencySetRef {
         self.lease.slot().residency.set()
     }
 
