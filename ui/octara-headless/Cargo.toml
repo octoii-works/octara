@@ -12,4 +12,4 @@ categories.workspace = true
 publish = true
 
 [dependencies]
-octara = { path = "../octara", version = "0.8.1", default-features = false }
+octara = { path = "../octara", version = "0.8.2", default-features = false }
