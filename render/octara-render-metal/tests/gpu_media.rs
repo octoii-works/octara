@@ -53,16 +53,17 @@ fn gpu_mipmaps_do_not_filter_rgb_from_transparent_texels() {
     let frame = writer.finish().unwrap();
     let assets = assets.finish();
 
-    let backend = context.submit_backend();
+    assert_eq!(context.submit_backend(), SubmitBackend::Metal3);
     let result = MetalFrameSession::new(context).unwrap().capture(frame.view(), &assets).unwrap();
     let [r, g, b, a] = result.pixel(1, 1).unwrap();
     assert!(r > 250 && g < 4 && b < 4 && a.abs_diff(128) < 4, "{r} {g} {b} {a}");
     let [r, g, b, a] = result.pixel(5, 1).unwrap();
     assert!(b > 250 && g < 4 && r < 4 && a.abs_diff(128) < 4, "{r} {g} {b} {a}");
 
-    if backend == SubmitBackend::Metal4 {
-        let baseline = RenderDevice::system_default_frame_with_backend(SubmitBackend::Metal3).unwrap();
-        let pixels = MetalFrameSession::new(baseline).unwrap().capture(frame.view(), &assets).unwrap();
+    if SubmitBackend::metal4_available() {
+        let modern = RenderDevice::system_default_frame_with_backend(SubmitBackend::Metal4).unwrap();
+        assert_eq!(modern.submit_backend(), SubmitBackend::Metal4);
+        let pixels = MetalFrameSession::new(modern).unwrap().capture(frame.view(), &assets).unwrap();
         assert_eq!(pixels.rgba(), result.rgba());
     }
 }

@@ -30,8 +30,8 @@ impl SubmitBackend {
         }
     }
 
-    pub(crate) fn preferred() -> Self {
-        if Self::metal4_available() { Self::Metal4 } else { Self::Metal3 }
+    pub(crate) const fn preferred() -> Self {
+        Self::Metal3
     }
 }
 
@@ -133,6 +133,30 @@ impl Prepared {
         match self {
             Self::Metal3(prepared) => prepared.wait(),
             Self::Metal4(prepared) => prepared.wait(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::RenderDevice;
+
+    #[test]
+    fn default_backend_is_metal3_even_when_metal4_is_available() {
+        assert_eq!(SubmitBackend::preferred(), SubmitBackend::Metal3);
+        let default = match RenderDevice::system_default_frame() {
+            Ok(device) => device,
+            Err(error) if error.diagnostic().is_some() && std::env::var_os("OCTARA_REQUIRE_GPU").is_none() => return,
+            Err(error) => panic!("{error}"),
+        };
+        assert_eq!(default.submit_backend(), SubmitBackend::Metal3);
+
+        if SubmitBackend::metal4_available() {
+            let modern = RenderDevice::system_default_frame_with_backend(SubmitBackend::Metal4).unwrap();
+            assert_eq!(modern.submit_backend(), SubmitBackend::Metal4);
+        } else {
+            assert!(RenderDevice::system_default_frame_with_backend(SubmitBackend::Metal4).is_err());
         }
     }
 }

@@ -18,9 +18,14 @@ use std::time::Instant;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 pub(super) fn apple_frame_device() -> Result<Arc<RenderDevice>, octara_render_metal::MetalError> {
+    apple_frame_device_for_override(std::env::var_os("OCTARA_METAL_SUBMIT").as_deref())
+}
+
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn apple_frame_device_for_override(mode: Option<&std::ffi::OsStr>) -> Result<Arc<RenderDevice>, octara_render_metal::MetalError> {
     use octara_render_metal::SubmitBackend;
 
-    match std::env::var_os("OCTARA_METAL_SUBMIT").as_deref() {
+    match mode {
         Some(mode) if mode == "metal3" => RenderDevice::system_default_frame_with_backend(SubmitBackend::Metal3),
         Some(mode) if mode == "metal4" => RenderDevice::system_default_frame_with_backend(SubmitBackend::Metal4),
         _ => RenderDevice::system_default_frame(),
@@ -387,5 +392,30 @@ fn capture_direct_frame(device: &Arc<RenderDevice>, view: FrameView<'_>, assets:
         let [width, height] = view.header.viewport_px.map(|axis| (axis.ceil() as u32).max(1));
         let mut capture = octara_render_vulkan::VulkanFrameCapture::new(device.clone()).map_err(|error| error.to_string())?;
         capture.capture(view, assets, width, height, [0.0; 4]).map_err(|error| error.to_string())
+    }
+}
+
+#[cfg(all(test, any(target_os = "macos", target_os = "ios")))]
+mod tests {
+    use super::*;
+    use octara_render_metal::SubmitBackend;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn apple_frame_device_defaults_to_metal3_and_honors_explicit_overrides() {
+        let default = match apple_frame_device_for_override(None) {
+            Ok(device) => device,
+            Err(error) if error.diagnostic().is_some() && std::env::var_os("OCTARA_REQUIRE_GPU").is_none() => return,
+            Err(error) => panic!("{error}"),
+        };
+        assert_eq!(default.submit_backend(), SubmitBackend::Metal3);
+        assert_eq!(apple_frame_device_for_override(Some(OsStr::new("metal3"))).unwrap().submit_backend(), SubmitBackend::Metal3);
+        assert_eq!(apple_frame_device_for_override(Some(OsStr::new("unexpected"))).unwrap().submit_backend(), SubmitBackend::Metal3);
+
+        if SubmitBackend::metal4_available() {
+            assert_eq!(apple_frame_device_for_override(Some(OsStr::new("metal4"))).unwrap().submit_backend(), SubmitBackend::Metal4);
+        } else {
+            assert!(apple_frame_device_for_override(Some(OsStr::new("metal4"))).is_err());
+        }
     }
 }
