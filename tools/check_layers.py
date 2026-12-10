@@ -122,7 +122,7 @@ INTERNAL_IMPORT = re.compile(
 SOURCE_LINE_LIMIT = 600
 BRIDGE_BUILD = "octara-bridge-build"
 BRIDGE_EXTENSIONS = {".swift", ".m"}
-GENERATED_DIRS = {".git", ".gradle", ".build", "node_modules", "target"}
+GENERATED_DIRS = {".git", ".build", "node_modules", "target"}
 SOURCE_DOMAINS = (*CRATE_DOMAINS, "modules", "apps", "examples")
 # Cargo test and benchmark targets use dedicated directories. In-tree unit test
 # modules use tests.rs, tests/, or *_tests.rs.

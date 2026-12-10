@@ -6,7 +6,6 @@ pub(crate) fn chrome(style: StylePatch, look: PlatformLook) -> StylePatch {
     let (radius, height, inset) = match look {
         PlatformLook::Apple => (6.0, 29.0, 8.0),
         PlatformLook::Fluent => (4.0, 32.0, 9.0),
-        PlatformLook::Material => (12.0, 42.0, 12.0),
         PlatformLook::Neutral => (5.0, 32.0, 8.0),
     };
     style.corner_radius(radius).min_height(height).padding(Edges::horizontal(inset))

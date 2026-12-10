@@ -234,7 +234,6 @@ fn metrics(look: PlatformLook, style: NativeListStyle) -> (f32, f32, f32) {
     let (inset, radius, height) = match look {
         PlatformLook::Apple => (10.0, 7.0, 34.0),
         PlatformLook::Fluent => (12.0, 4.0, 36.0),
-        PlatformLook::Material => (16.0, 12.0, 48.0),
         PlatformLook::Neutral => (10.0, 5.0, 38.0),
     };
     match style {

@@ -6,7 +6,6 @@ pub(crate) fn thumb(look: PlatformLook) -> f32 {
     match look {
         PlatformLook::Apple => 16.0,
         PlatformLook::Fluent => 18.0,
-        PlatformLook::Material => 20.0,
         PlatformLook::Neutral => 14.0,
     }
 }
@@ -18,8 +17,7 @@ pub(crate) fn track(projection: Projection, value: ReadSignal<f32>, width: f32) 
         .background(ColorToken::Recessed)
         .style_with(move |read, style| {
             let look = projection.look(read);
-            let height = if look == PlatformLook::Material { 8.0 } else { 4.0 };
-            style.left(thumb(look) / 2.0).right(thumb(look) / 2.0).height(height)
+            style.left(thumb(look) / 2.0).right(thumb(look) / 2.0).height(4.0)
         })
         .child(
             hstack()
@@ -32,9 +30,8 @@ pub(crate) fn track(projection: Projection, value: ReadSignal<f32>, width: f32) 
         hstack().absolute().shape(Shape::Circle).border(1.0).border_color(ColorToken::ControlBorder).style_with(move |read, style| {
             let look = projection.look(read);
             let diameter = thumb(look);
-            let tint = if look == PlatformLook::Material { ColorToken::Accent } else { ColorToken::Elevated };
             let position = read.get(value);
-            style.size(diameter).left(calc(position, -diameter * position)).background(tint)
+            style.size(diameter).left(calc(position, -diameter * position)).background(ColorToken::Elevated)
         });
     hstack()
         .relative()

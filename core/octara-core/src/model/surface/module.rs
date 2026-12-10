@@ -112,8 +112,6 @@ pub enum HostLifecycleEvent {
     ContinueUserActivity {
         activity_type: String,
     },
-    SceneWillConnect,
-    SceneDidDisconnect,
     MemoryPressure(crate::model::inspect::memory::MemoryPressure),
     AppLaunched {
         files: Vec<PathBuf>,

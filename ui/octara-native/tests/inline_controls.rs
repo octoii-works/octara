@@ -312,7 +312,7 @@ fn painted_controls_keep_semantics_and_render_a_complete_software_frame() {
     driver
         .app_mut()
         .runtime_mut()
-        .set_host_capabilities(HostCapabilities { look: PlatformLook::Material, ..HostCapabilities::default() }, Default::default())
+        .set_host_capabilities(HostCapabilities { look: PlatformLook::Fluent, ..HostCapabilities::default() }, Default::default())
         .unwrap();
     assert_eq!(tree(&driver, window).native_nodes().count(), 0);
     assert_ne!(after, capture(&mut driver));

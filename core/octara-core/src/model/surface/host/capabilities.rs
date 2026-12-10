@@ -21,7 +21,6 @@ pub enum HostSurfaceKind {
 pub enum PlatformLook {
     Apple,
     Fluent,
-    Material,
     #[default]
     Neutral,
 }

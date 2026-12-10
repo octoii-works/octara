@@ -17,7 +17,6 @@ pub(crate) fn spinner(projection: Projection, animating: ReadSignal<bool>) -> El
             let size = match projection.look(read) {
                 PlatformLook::Apple | PlatformLook::Neutral => 16.0,
                 PlatformLook::Fluent => 20.0,
-                PlatformLook::Material => 24.0,
             };
             style.size(size).shrink(0.0)
         })
@@ -27,7 +26,7 @@ pub(crate) fn spinner(projection: Projection, animating: ReadSignal<bool>) -> El
 
 fn draw_spinner(canvas: &mut Canvas, look: PlatformLook) {
     let Size { width, height } = canvas.size();
-    let stroke_width = if look == PlatformLook::Material { 3.0 } else { 2.0 };
+    let stroke_width = 2.0;
     let stroke = Stroke::new(stroke_width).cap(LineCap::Round);
     let radius = (width.min(height) - stroke_width) / 2.0;
     if radius <= 0.0 {
@@ -54,7 +53,6 @@ pub(crate) fn progress(projection: Projection, value: ReadSignal<Option<f32>>, w
         .style_with(move |read, style| {
             let height = match projection.look(read) {
                 PlatformLook::Apple | PlatformLook::Fluent => 4.0,
-                PlatformLook::Material => 8.0,
                 PlatformLook::Neutral => 6.0,
             };
             style.height(height)

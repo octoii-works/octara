@@ -13,7 +13,6 @@ pub(crate) fn track(projection: Projection, labels: &[String], selection: Bindin
             let (radius, inset) = match projection.look(read) {
                 PlatformLook::Apple => (8.0, 2.0),
                 PlatformLook::Fluent => (4.0, 1.0),
-                PlatformLook::Material => (18.0, 3.0),
                 PlatformLook::Neutral => (6.0, 2.0),
             };
             style.corner_radius(radius).padding(inset)

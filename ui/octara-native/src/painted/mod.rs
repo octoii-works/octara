@@ -22,7 +22,6 @@ pub(super) fn panel_style(style: StylePatch, look: PlatformLook) -> StylePatch {
     let (radius, inset) = match look {
         PlatformLook::Apple => (12.0, 8.0),
         PlatformLook::Fluent => (8.0, 6.0),
-        PlatformLook::Material => (24.0, 12.0),
         PlatformLook::Neutral => (6.0, 6.0),
     };
     style.corner_radius(radius).padding(inset)

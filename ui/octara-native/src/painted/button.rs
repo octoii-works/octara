@@ -29,7 +29,6 @@ pub(crate) fn content(projection: Projection, spec: &NativeButtonSpec, common: &
             let (radius, height) = match projection.look(read) {
                 PlatformLook::Apple => (6.0, 28.0),
                 PlatformLook::Fluent => (4.0, 32.0),
-                PlatformLook::Material => (20.0, 40.0),
                 PlatformLook::Neutral => (5.0, 30.0),
             };
             let style = style.corner_radius(radius).min_height(height * scale);

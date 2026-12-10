@@ -7,7 +7,6 @@ fn indicator_size(look: PlatformLook) -> f32 {
     match look {
         PlatformLook::Apple | PlatformLook::Neutral => 16.0,
         PlatformLook::Fluent => 20.0,
-        PlatformLook::Material => 24.0,
     }
 }
 
@@ -21,7 +20,7 @@ pub(crate) fn checkbox(projection: Projection, checked: Binding<Checked>) -> El 
             let radius = match look {
                 PlatformLook::Apple => 4.0,
                 PlatformLook::Fluent => 3.0,
-                PlatformLook::Material | PlatformLook::Neutral => 2.0,
+                PlatformLook::Neutral => 2.0,
             };
             style
                 .size(indicator_size(look))
@@ -55,7 +54,7 @@ pub(crate) fn radio(projection: Projection, selected: Binding<bool>) -> El {
             let look = projection.look(read);
             style
                 .size(indicator_size(look))
-                .border(if look == PlatformLook::Material { 2.0 } else { 1.0 })
+                .border(1.0)
                 .border_color(if read.get(selected) { ColorToken::Accent } else { ColorToken::Outline })
         })
         .child(show(

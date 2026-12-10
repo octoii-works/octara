@@ -14,7 +14,6 @@ impl Geometry {
         match look {
             PlatformLook::Apple => Self { width: 32.0, height: 20.0, thumb: 16.0, inset: 2.0, outline: false },
             PlatformLook::Fluent => Self { width: 40.0, height: 20.0, thumb: 12.0, inset: 4.0, outline: true },
-            PlatformLook::Material => Self { width: 52.0, height: 32.0, thumb: 24.0, inset: 4.0, outline: true },
             PlatformLook::Neutral => Self { width: 36.0, height: 20.0, thumb: 14.0, inset: 3.0, outline: false },
         }
     }
