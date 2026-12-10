@@ -43,21 +43,21 @@ pub struct VideoColor {
 }
 
 /// A retained Apple Core Video pixel buffer published by a native media producer.
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub struct CoreVideoFrame {
     buffer: std::ptr::NonNull<std::ffi::c_void>,
     release: unsafe fn(std::ptr::NonNull<std::ffi::c_void>),
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 // SAFETY: The constructor requires a shareable immutable pixel buffer with a
 // thread-safe release callback. The renderer only borrows the retained buffer.
 unsafe impl Send for CoreVideoFrame {}
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 // SAFETY: Shared access never changes the producer's pixel buffer.
 unsafe impl Sync for CoreVideoFrame {}
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 impl CoreVideoFrame {
     /// Takes one retained reference to a native pixel buffer.
     ///
@@ -79,7 +79,7 @@ impl CoreVideoFrame {
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 impl Drop for CoreVideoFrame {
     fn drop(&mut self) {
         // SAFETY: from_retained owns one native reference and its release callback.

@@ -32,16 +32,16 @@ fn check_inspect_and_run_the_declared_counter() {
     let report: serde_json::Value = serde_json::from_str(&success(counter(&["check", "--json"]).output().unwrap())).unwrap();
     assert_eq!(report["schema"], "octara.check/1");
     assert_eq!(report["clean"], true);
-    assert_eq!(report["cells"], serde_json::json!(["light/phone", "light/desktop", "dark/phone", "dark/desktop"]));
+    assert_eq!(report["cells"], serde_json::json!(["light/compact", "light/desktop", "dark/compact", "dark/desktop"]));
 
-    let json = success(counter(&["inspect", "--json", "--size", "390x844", "--theme", "dark"]).output().unwrap());
+    let json = success(counter(&["inspect", "--json", "--size", "800x600", "--theme", "dark"]).output().unwrap());
     let inspected: AgentReceipt = serde_json::from_str(&json).unwrap();
     assert_eq!(inspected.protocol, "octara.inspect/1");
     assert_eq!(inspected.semantic.as_ref().unwrap().protocol, SEMANTIC_PROTOCOL);
     assert!(inspected.progress.settled);
     assert_eq!(inspected.progress.presented_frame, None);
     let snapshot = inspected.snapshot.unwrap();
-    assert_eq!((snapshot.viewport.size.width, snapshot.viewport.size.height), (390.0, 844.0));
+    assert_eq!((snapshot.viewport.size.width, snapshot.viewport.size.height), (800.0, 600.0));
     assert!(snapshot.nodes.iter().any(|node| node.test_id.as_deref() == Some("inc")));
 
     let mut child = counter(&["run", "--size", "230x220"]).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().unwrap();
@@ -96,7 +96,7 @@ fn check_inspect_and_run_the_declared_counter() {
 
 #[test]
 fn audit_runs_the_declared_counter_headlessly() {
-    let output = counter(&["audit", "--json", "--size", "390x844", "--theme", "dark"]).output().unwrap();
+    let output = counter(&["audit", "--json", "--size", "800x600", "--theme", "dark"]).output().unwrap();
     let report: serde_json::Value = serde_json::from_str(&success(output)).unwrap();
     assert_eq!(report["schema"], "octara.audit/1");
     assert_eq!(report["clean"], true, "{report}");

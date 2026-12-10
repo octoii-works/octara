@@ -30,7 +30,6 @@ fn native_chrome_reserves_the_reported_band_and_collapses_without_lights() {
                 traffic_light_rect: Some(Rect::new(14.0, 14.0, 54.0, 14.0)),
                 leading_inset: 68.0,
                 trailing_inset: 0.0,
-                ..Default::default()
             })),
         )
         .unwrap();

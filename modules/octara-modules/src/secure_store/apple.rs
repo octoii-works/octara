@@ -18,7 +18,6 @@ type Query = CFMutableDictionary<CFString, CFType>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Keychain {
     DataProtection,
-    #[cfg(target_os = "macos")]
     Login,
 }
 
@@ -59,18 +58,11 @@ impl Error {
 
 #[allow(non_upper_case_globals)]
 fn run<T>(policy: MacOsKeychain, mut operation: impl FnMut(Keychain) -> Result<T, Error>) -> Result<T, ModuleError> {
-    #[cfg(target_os = "macos")]
     let first = match policy {
         MacOsKeychain::DataProtection | MacOsKeychain::DataProtectionOrLogin => Keychain::DataProtection,
         MacOsKeychain::Login => Keychain::Login,
     };
-    #[cfg(target_os = "ios")]
-    let first = {
-        let _ = policy;
-        Keychain::DataProtection
-    };
     let result = operation(first);
-    #[cfg(target_os = "macos")]
     if policy == MacOsKeychain::DataProtectionOrLogin && matches!(result, Err(Error::Status(errSecMissingEntitlement))) {
         return operation(Keychain::Login).map_err(|error| error.into_module_error(Keychain::Login));
     }
@@ -210,7 +202,6 @@ mod tests {
         assert!(message.contains("keychain-access-groups"));
     }
 
-    #[cfg(target_os = "macos")]
     #[test]
     fn login_omits_data_protection_attributes() {
         run(MacOsKeychain::Login, |keychain| {
@@ -228,7 +219,6 @@ mod tests {
         .unwrap();
     }
 
-    #[cfg(target_os = "macos")]
     #[test]
     fn fallback_retries_only_missing_entitlement_and_maps_retry_result() {
         let mut attempts = Vec::new();
@@ -256,7 +246,6 @@ mod tests {
         }
     }
 
-    #[cfg(target_os = "macos")]
     #[test]
     fn missing_item_does_not_trigger_login_search() {
         let result = run(MacOsKeychain::DataProtectionOrLogin, |keychain| {
@@ -266,22 +255,6 @@ mod tests {
         assert_eq!(result, Ok(None));
     }
 
-    #[cfg(target_os = "ios")]
-    #[test]
-    fn ios_ignores_macos_policy_including_fallback() {
-        for policy in [MacOsKeychain::Login, MacOsKeychain::DataProtectionOrLogin] {
-            let mut attempts = Vec::new();
-            let error = run(policy, |keychain| {
-                attempts.push(keychain);
-                status_result(errSecMissingEntitlement)
-            })
-            .unwrap_err();
-            assert_eq!(attempts, [Keychain::DataProtection]);
-            assert!(error.to_string().contains(KEYCHAIN_ENTITLEMENT_MISSING.id));
-        }
-    }
-
-    #[cfg(target_os = "macos")]
     #[test]
     #[ignore = "requires an unlocked macOS login keychain"]
     fn login_keychain_round_trip() {

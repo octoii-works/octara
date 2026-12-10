@@ -132,7 +132,7 @@ mod tests {
         fs::write(
             &path,
             r#"{
-                "tasks": [{ "id": 9, "title": "A saved task", "done": true, "project": "mobile",
+                "tasks": [{ "id": 9, "title": "A saved task", "done": true, "project": "desktop",
                             "subtasks": [{ "title": "Review the design" }] }],
                 "preferences": {},
                 "legacy_field": true
@@ -145,7 +145,7 @@ mod tests {
         assert_eq!(workspace.next_id, 10);
         assert_eq!(workspace.preferences.sort, SortOrder::Recent);
         assert_eq!(task.title, "A saved task");
-        assert_eq!(task.project, Project::Mobile);
+        assert_eq!(task.project, Project::Desktop);
         assert_eq!(task.priority, Priority::Normal);
         assert!(task.done && task.current_cycle);
         assert!(!task.subscribed && !task.subtasks[0].done);

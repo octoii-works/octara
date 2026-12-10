@@ -217,13 +217,9 @@ fn all_menu_invocations_route_and_programmatic_dismissal_rejects_a_late_result()
 
 #[test]
 fn unsupported_hosts_render_deterministic_look_specific_fallbacks() {
-    for (surface, radius) in [
-        (HostSurfaceKind::Headless, 6.0),
-        (HostSurfaceKind::Web, 6.0),
-        (HostSurfaceKind::MacOs, 12.0),
-        (HostSurfaceKind::Windows, 8.0),
-        (HostSurfaceKind::Android, 24.0),
-    ] {
+    for (surface, radius) in
+        [(HostSurfaceKind::Headless, 6.0), (HostSurfaceKind::Web, 6.0), (HostSurfaceKind::MacOs, 12.0), (HostSurfaceKind::Windows, 8.0)]
+    {
         let mut driver = HeadlessDriver::default();
         driver.app_mut().runtime_mut().set_host_capabilities(HostCapabilities::for_surface(surface), Default::default()).unwrap();
         let (date, color, open, answer, saves, choice) = driver

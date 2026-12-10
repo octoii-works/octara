@@ -103,8 +103,6 @@ impl Probe {
             khr::xlib_surface::NAME,
             #[cfg(target_os = "windows")]
             khr::win32_surface::NAME,
-            #[cfg(target_os = "android")]
-            khr::android_surface::NAME,
         ];
         let extensions = wanted
             .into_iter()

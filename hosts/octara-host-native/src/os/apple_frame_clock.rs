@@ -1,18 +1,15 @@
-//! Pull-based drawable delivery on the AppKit and UIKit main run loop.
+//! Pull-based drawable delivery on the AppKit main run loop.
 
 use super::{FrameClockActivity, FrameTick, PlatformEvent, PlatformSender};
 use objc2::rc::Retained;
 use objc2::runtime::{NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{AllocAnyThread, DefinedClass, MainThreadOnly, Message, define_class, msg_send};
-#[cfg(target_os = "macos")]
 use objc2_app_kit::{NSView as DisplayView, NSWindowOcclusionState};
 use objc2_foundation::{NSRunLoop, NSRunLoopCommonModes};
 use objc2_quartz_core::{
     CACurrentMediaTime, CAFrameRateRange, CAMetalDisplayLink, CAMetalDisplayLinkDelegate, CAMetalDisplayLinkUpdate, CAMetalDrawable,
     CAMetalLayer,
 };
-#[cfg(target_os = "ios")]
-use objc2_ui_kit::UIView as DisplayView;
 use octara::runtime::SurfaceId;
 use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
@@ -211,19 +208,17 @@ fn becoming_invisible_after_a_tick_discards_the_queued_update() {
     assert_eq!(take_visible_update(&queue, target, || visible.get()), None);
 }
 
-#[cfg(target_os = "macos")]
 fn visible(view: &DisplayView) -> bool {
     view.window().is_some_and(|window| {
         visible_window(window.isVisible(), window.isMiniaturized(), window.occlusionState().contains(NSWindowOcclusionState::Visible))
     })
 }
 
-#[cfg(target_os = "macos")]
 fn visible_window(ordered_in: bool, minimized: bool, unoccluded: bool) -> bool {
     ordered_in && !minimized && unoccluded
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
 #[test]
 fn minimized_occluded_and_ordered_out_windows_pause_display_ticks() {
     assert!(visible_window(true, false, true));
@@ -232,22 +227,7 @@ fn minimized_occluded_and_ordered_out_windows_pause_display_ticks() {
     assert!(!visible_window(false, false, true));
 }
 
-#[cfg(target_os = "ios")]
-fn visible(_: &DisplayView) -> bool {
-    true
-}
-
-#[cfg(target_os = "macos")]
 fn maximum_frames_per_second(view: &DisplayView) -> f32 {
     view.window().and_then(|window| window.screen()).map(|screen| screen.maximumFramesPerSecond()).filter(|rate| *rate > 0).unwrap_or(60)
         as f32
-}
-
-#[cfg(target_os = "ios")]
-fn maximum_frames_per_second(view: &DisplayView) -> f32 {
-    view.window()
-        .and_then(|window| window.windowScene())
-        .map(|scene| scene.screen().maximumFramesPerSecond())
-        .filter(|rate| *rate > 0)
-        .unwrap_or(60) as f32
 }

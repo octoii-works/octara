@@ -7,8 +7,8 @@ use octara::runtime::SurfaceId;
 use octara_core::model::interaction::input::{CursorStyle, DragItem};
 use octara_core::model::scene::geometry::{Size, SurfaceViewport};
 use octara_core::model::surface::effect::PlatformService;
-use octara_core::model::surface::surface::{StatusBarStyle, TitlebarStyle, WindowMaterial};
 use octara_core::model::surface::surface::{SurfaceGeometry, SurfaceGeometryRequest, UserAttention, WindowLevel};
+use octara_core::model::surface::surface::{TitlebarStyle, WindowMaterial};
 use octara_core::model::theme::ColorScheme;
 use raw_window_handle::{RawDisplayHandle, RawWindowHandle, WaylandDisplayHandle, WaylandWindowHandle};
 use smithay_client_toolkit::compositor::CompositorHandler;
@@ -256,7 +256,7 @@ unsafe impl OsWindow for WaylandWindow {
         self.native.focused.get()
     }
 
-    fn apply_presentation(&mut self, title: &str, _: ColorScheme, _: WindowMaterial, _: StatusBarStyle, _: WindowLevel) {
+    fn apply_presentation(&mut self, title: &str, _: ColorScheme, _: WindowMaterial, _: WindowLevel) {
         // xdg-shell leaves stacking order to the compositor.
         self.native.native.set_title(title.replace('\0', ""));
     }

@@ -6,8 +6,6 @@ mod choices;
 mod data_widgets;
 #[path = "../tests/drag_sort.rs"]
 mod drag_sort;
-#[path = "../tests/foldable.rs"]
-mod foldable;
 #[path = "../tests/forms_tabs.rs"]
 mod forms_tabs;
 #[path = "../tests/native_controls.rs"]

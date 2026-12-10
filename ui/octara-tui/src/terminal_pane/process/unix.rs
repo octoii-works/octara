@@ -8,7 +8,7 @@ use std::{
 #[cfg(target_os = "macos")]
 #[path = "session/darwin.rs"]
 mod session;
-#[cfg(any(target_os = "linux", target_os = "android"))]
+#[cfg(target_os = "linux")]
 #[path = "session/linux.rs"]
 mod session;
 
@@ -46,9 +46,9 @@ pub(super) fn spawn(options: &TerminalPaneOptions, rows: u16, columns: u16) -> i
 impl Process {
     pub(super) fn terminate(&mut self, _master: Option<&Master>) {
         // Keep the leader unreaped through all scans so the SID cannot be recycled.
-        #[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         self.terminate_session();
-        #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "android")))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         if let Some(group) = _master.as_ref().and_then(|master| master.process_group_leader())
             && group > 1
             && unsafe { libc::getsid(group) } == self.sid
@@ -59,7 +59,7 @@ impl Process {
         unsafe { libc::kill(-self.sid, libc::SIGKILL) };
     }
 
-    #[cfg(any(target_os = "macos", target_os = "linux", target_os = "android"))]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     fn terminate_session(&self) {
         let deadline = Instant::now() + Duration::from_millis(75);
         for signal in [libc::SIGHUP, libc::SIGTERM, libc::SIGKILL] {

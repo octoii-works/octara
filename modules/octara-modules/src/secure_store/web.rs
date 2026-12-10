@@ -7,7 +7,7 @@ use octara::SensitiveCx;
 
 use crate::secure_store::{SecureDelete, SecureGet, SecureSet, StoreCall};
 
-#[wasm_bindgen(module = "/src/web.js")]
+#[wasm_bindgen(module = "/src/secure_store/web.js")]
 extern "C" {
     #[wasm_bindgen(js_name = setSecret)]
     fn set_secret(service: &str, account: &str, secret: &Uint8Array) -> Promise;

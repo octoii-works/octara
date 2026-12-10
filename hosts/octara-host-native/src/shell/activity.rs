@@ -115,7 +115,7 @@ impl Shell {
             .chain(self.hook_deadline)
             .chain(self.windows.values().filter_map(SurfaceSession::deadline))
             .min();
-        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+        #[cfg(not(target_os = "macos"))]
         let deadline = deadline
             .into_iter()
             .chain(
@@ -308,18 +308,9 @@ impl Shell {
                     self.close_runtime_window(window).map_err(|error| error.to_string())?;
                 }
             }
-            #[cfg(target_os = "android")]
-            PlatformEvent::WindowSurfaceUnavailable(window) => self.suspend_window_surface(window)?,
             PlatformEvent::WindowResized(window) => {
                 if let Some(host) = self.windows.get_mut(&window) {
                     host.mark_resize();
-                }
-            }
-            #[cfg(target_os = "ios")]
-            PlatformEvent::WindowLayout(window) => {
-                if self.windows.get_mut(&window).is_some_and(SurfaceSession::resize_from_layout) {
-                    self.refresh_viewport(window)?;
-                    self.run_ready(os, None)?;
                 }
             }
             PlatformEvent::WindowMoved(window) | PlatformEvent::RefreshViewport { window } => {

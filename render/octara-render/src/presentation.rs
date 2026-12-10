@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 const SCANOUT_PRESENTED: u8 = 1;
 const SCANOUT_CANCELLED: u8 = 2;
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 fn monotonic_now_ns() -> u64 {
     // Matches `CACurrentMediaTime()` / `MTLDrawable::presentedTime()` (`CLOCK_UPTIME_RAW`).
     const CLOCK_UPTIME_RAW: i32 = 8;
@@ -23,7 +23,7 @@ fn monotonic_now_ns() -> u64 {
     unsafe { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }.max(1)
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+#[cfg(not(target_os = "macos"))]
 fn monotonic_now_ns() -> u64 {
     static ORIGIN: OnceLock<Instant> = OnceLock::new();
     let origin = *ORIGIN.get_or_init(Instant::now);

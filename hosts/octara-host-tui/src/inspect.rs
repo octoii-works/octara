@@ -8,9 +8,8 @@ use crate::{TuiHostEngine, TuiOptions, TuiSession};
 use connection::{Connection, PendingAction};
 use octara_core::{model::interaction::semantic::SemanticSnapshot, runtime::cycle::AppError};
 #[cfg(any(
-    target_vendor = "apple",
+    target_os = "macos",
     target_os = "linux",
-    target_os = "android",
     target_os = "freebsd",
     target_os = "openbsd",
     target_os = "netbsd",
@@ -201,7 +200,7 @@ fn private_socket_path(socket: &Path) -> io::Result<PathBuf> {
     Ok(parent.join(name))
 }
 
-#[cfg(any(target_os = "linux", target_os = "android"))]
+#[cfg(target_os = "linux")]
 fn peer_uid(stream: &UnixStream) -> Option<libc::uid_t> {
     let mut creds = std::mem::MaybeUninit::<libc::ucred>::uninit();
     let mut length = size_of::<libc::ucred>() as libc::socklen_t;
@@ -210,16 +209,15 @@ fn peer_uid(stream: &UnixStream) -> Option<libc::uid_t> {
     (result == 0 && length as usize == size_of::<libc::ucred>()).then(|| unsafe { creds.assume_init().uid })
 }
 
-#[cfg(any(target_vendor = "apple", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly"))]
+#[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly"))]
 fn peer_uid(stream: &UnixStream) -> Option<libc::uid_t> {
     let (mut uid, mut gid) = (0, 0);
     (unsafe { libc::getpeereid(stream.as_raw_fd(), &mut uid, &mut gid) } == 0).then_some(uid)
 }
 
 #[cfg(not(any(
-    target_vendor = "apple",
+    target_os = "macos",
     target_os = "linux",
-    target_os = "android",
     target_os = "freebsd",
     target_os = "openbsd",
     target_os = "netbsd",

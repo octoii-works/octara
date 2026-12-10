@@ -3,7 +3,6 @@ id = "octara.share"
 schema = 1
 
 [apple.frameworks]
-ios = ["UIKit", "UniformTypeIdentifiers"]
 macos = ["AppKit", "UniformTypeIdentifiers"]
 
 [linux]

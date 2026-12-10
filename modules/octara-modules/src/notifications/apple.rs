@@ -85,10 +85,7 @@ impl Apple {
                 };
                 self.push_waiters.push(ticket);
                 if self.push_waiters.len() == 1 {
-                    #[cfg(target_os = "macos")]
                     objc2_app_kit::NSApplication::sharedApplication(main).registerForRemoteNotifications();
-                    #[cfg(target_os = "ios")]
-                    objc2_ui_kit::UIApplication::sharedApplication(main).registerForRemoteNotifications();
                 }
             }
         }

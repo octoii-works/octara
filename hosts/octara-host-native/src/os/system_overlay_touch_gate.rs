@@ -32,7 +32,6 @@ struct CloseCommit(u64);
 #[derive(Default)]
 struct State {
     menus: BTreeSet<TrackedMenu>,
-    probed_menu: bool,
     close: Option<CloseCommit>,
     generation: u64,
     contacts: BTreeMap<u64, Contact>,
@@ -51,7 +50,7 @@ impl State {
     }
 
     fn request_close(&mut self) -> Option<CloseCommit> {
-        if !self.menus.is_empty() || self.probed_menu {
+        if !self.menus.is_empty() {
             return None;
         }
         let commit = CloseCommit(self.generation);
@@ -60,7 +59,7 @@ impl State {
     }
 
     fn blocks(&self) -> bool {
-        self.probed_menu || !self.menus.is_empty() || self.close.is_some()
+        !self.menus.is_empty() || self.close.is_some()
     }
 
     fn suppress_start(&mut self, id: u64) {
@@ -94,11 +93,10 @@ impl State {
     }
 }
 
-/// Own one gate per physical window. All Apple entry points are on its owning UI thread.
+/// Own one gate per physical window. All macOS entry points are on its owning UI thread.
 #[derive(Default)]
 pub(super) struct SystemOverlayTouchGate {
     state: RefCell<State>,
-    #[cfg(target_os = "macos")]
     dismissing_mouse_down: std::cell::Cell<Option<appkit::MouseDown>>,
 }
 
@@ -122,21 +120,6 @@ impl SystemOverlayTouchGate {
         state.request_close()
     }
 
-    #[cfg(any(target_os = "ios", test))]
-    fn observe_uikit_visibility(&self, visible: bool) -> Option<CloseCommit> {
-        let mut state = self.state.borrow_mut();
-        if state.probed_menu == visible {
-            return None;
-        }
-        state.probed_menu = visible;
-        if visible {
-            state.begin_menu();
-            None
-        } else {
-            state.request_close()
-        }
-    }
-
     fn commit_close(&self, commit: CloseCommit) {
         let mut state = self.state.borrow_mut();
         if state.close == Some(commit) {
@@ -145,34 +128,8 @@ impl SystemOverlayTouchGate {
     }
 }
 
-/// Holds UIKit pointer admission until an explicitly presented menu has dismissed.
-#[cfg(target_os = "ios")]
-pub(super) struct EditMenuTracking {
-    gate: std::rc::Rc<SystemOverlayTouchGate>,
-    menu: TrackedMenu,
-}
-
-#[cfg(target_os = "ios")]
-impl EditMenuTracking {
-    pub(super) fn new(gate: std::rc::Rc<SystemOverlayTouchGate>) -> Self {
-        let menu = gate.menu_opened();
-        Self { gate, menu }
-    }
-}
-
-#[cfg(target_os = "ios")]
-impl Drop for EditMenuTracking {
-    fn drop(&mut self) {
-        if let Some(close) = self.gate.menu_closed(self.menu) {
-            self.gate.commit_close(close);
-        }
-    }
-}
-
-#[cfg(target_os = "macos")]
 pub(super) use appkit::AppKitMenuTracking;
 
-#[cfg(target_os = "macos")]
 mod appkit {
     use super::*;
     use block2::RcBlock;
@@ -318,66 +275,6 @@ mod appkit {
     }
 }
 
-#[cfg(target_os = "ios")]
-mod uikit {
-    use super::*;
-    use objc2::runtime::{AnyClass, NSObjectProtocol};
-    use objc2_ui_kit::{UIEvent, UITouch, UITouchPhase, UIWindow};
-
-    impl SystemOverlayTouchGate {
-        /// Wrap UIWindow's normal event delivery. Observe the window before UIKit can
-        /// dismiss the menu, then commit the observed close after native dispatch.
-        pub(in crate::os) fn dispatch_uikit_event<R>(&self, window: &UIWindow, event: &UIEvent, deliver: impl FnOnce() -> R) -> R {
-            if let Some(commit) = self.observe_uikit_visibility(menu_is_visible(window)) {
-                self.commit_close(commit);
-            }
-            let touches = event.touchesForWindow(window);
-            if let Some(touches) = &touches {
-                let mut state = self.state.borrow_mut();
-                if state.blocks() {
-                    for touch in touches.iter().filter(|touch| touch.phase() == UITouchPhase::Began) {
-                        state.suppress_start(Self::uikit_contact(&touch));
-                    }
-                }
-            }
-            let result = deliver();
-            if let Some(commit) = self.observe_uikit_visibility(menu_is_visible(window)) {
-                self.commit_close(commit);
-            }
-            if let Some(touches) = &touches {
-                let mut state = self.state.borrow_mut();
-                for touch in touches.iter().filter(|touch| matches!(touch.phase(), UITouchPhase::Ended | UITouchPhase::Cancelled)) {
-                    let id = Self::uikit_contact(&touch);
-                    // The system may handle an entire blocked contact without calling
-                    // the content view, including its terminal callback.
-                    if matches!(state.contacts.get(&id), Some(Contact::Suppressed | Contact::SuppressedStart)) {
-                        state.contacts.remove(&id);
-                    }
-                }
-            }
-            result
-        }
-
-        /// Use the same key in the content responder and the window preflight.
-        pub(in crate::os) fn uikit_contact(touch: &UITouch) -> u64 {
-            std::ptr::from_ref(touch).addr() as u64
-        }
-    }
-
-    fn menu_is_visible(window: &UIWindow) -> bool {
-        if window.isHidden() || window.alpha() <= 0.02 {
-            return false;
-        }
-        // UIKit exposes no window-level context-menu state. Inspect its direct
-        // subviews using runtime class lookup and public UIView properties only.
-        let Some(class) = AnyClass::get(c"_UIContextMenuContainerView") else { return false };
-        window
-            .subviews()
-            .iter()
-            .any(|view| view.isKindOfClass(class) && view.isUserInteractionEnabled() && !view.isHidden() && view.alpha() > 0.02)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -402,8 +299,8 @@ mod tests {
     fn a_menu_interrupts_an_existing_contact_even_if_it_closes_before_release() {
         let gate = SystemOverlayTouchGate::default();
         assert_eq!(gate.admit(1, PointerPhase::Started), TouchAdmission::Deliver);
-        assert!(gate.observe_uikit_visibility(true).is_none());
-        let close = gate.observe_uikit_visibility(false).unwrap();
+        let menu = gate.menu_opened();
+        let close = gate.menu_closed(menu).unwrap();
         gate.commit_close(close);
         assert_eq!(gate.admit(1, PointerPhase::Moved), TouchAdmission::Cancel);
         assert_eq!(gate.admit(1, PointerPhase::Ended), TouchAdmission::Suppress);

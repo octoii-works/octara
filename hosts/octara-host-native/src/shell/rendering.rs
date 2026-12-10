@@ -16,12 +16,12 @@ use octara_render::{
 use std::sync::Arc;
 use std::time::Instant;
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub(super) fn apple_frame_device() -> Result<Arc<RenderDevice>, octara_render_metal::MetalError> {
     apple_frame_device_for_override(std::env::var_os("OCTARA_METAL_SUBMIT").as_deref())
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 fn apple_frame_device_for_override(mode: Option<&std::ffi::OsStr>) -> Result<Arc<RenderDevice>, octara_render_metal::MetalError> {
     use octara_render_metal::SubmitBackend;
 
@@ -48,13 +48,13 @@ impl Shell {
             return crate::surface::create_render_surface(window, device);
         }
 
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(target_os = "macos")]
         let (device, surface) = {
             let device = apple_frame_device().map_err(|error| error.to_string())?;
             let surface = crate::surface::create_render_surface(window, &device)?;
             (device, surface)
         };
-        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+        #[cfg(not(target_os = "macos"))]
         let (device, surface) = {
             let physical = crate::surface::create_physical_surface(window)?;
             let device = RenderDevice::for_frame_surface(&physical).map_err(|error| error.to_string())?;
@@ -88,9 +88,9 @@ impl Shell {
             for host in self.windows.values_mut() {
                 host.invalidate_surface(true);
             }
-            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            #[cfg(target_os = "macos")]
             self.install_device(old.renew_default_frame().map_err(|error| error.to_string())?);
-            #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+            #[cfg(not(target_os = "macos"))]
             if let Some(host) = self.windows.values().next() {
                 let surface = host.surface();
                 let successor = RenderDevice::for_frame_surface(surface.physical_surface()).map_err(|error| error.to_string())?;
@@ -142,11 +142,6 @@ impl Shell {
         else {
             return Ok(());
         };
-        let layout_draw = cfg!(target_os = "ios") && matches!(trigger, DrawTrigger::ResizeEnd(_));
-        #[cfg(target_os = "ios")]
-        if layout_draw && !host.prepare_layout_draw(generation) {
-            return Ok(());
-        }
         let now = Instant::now();
         let sample =
             if self.config.manual_clock { self.app.runtime().now() } else { trigger.target().saturating_duration_since(self.started) };
@@ -171,9 +166,6 @@ impl Shell {
                     Candidate::Frame(frame) => {
                         host.retain_prepared(Some(*frame));
                         break;
-                    }
-                    Candidate::Outlines(missing) if layout_draw => {
-                        assets.install_outlines(missing.prepare()).map_err(|error| error.to_string())?;
                     }
                     Candidate::Outlines(missing) => {
                         if let Some(outcome) = host.wait_for_outlines(missing, &assets, &self.sender, now, interval)? {
@@ -382,12 +374,12 @@ fn prepare_window_frame(
 }
 
 fn capture_direct_frame(device: &Arc<RenderDevice>, view: FrameView<'_>, assets: &FrameAssets) -> Result<Picture, String> {
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(target_os = "macos")]
     {
         let mut capture = octara_render_metal::MetalFrameSession::new(device.clone()).map_err(|error| error.to_string())?;
         capture.capture(view, assets).map_err(|error| error.to_string())
     }
-    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    #[cfg(not(target_os = "macos"))]
     {
         let [width, height] = view.header.viewport_px.map(|axis| (axis.ceil() as u32).max(1));
         let mut capture = octara_render_vulkan::VulkanFrameCapture::new(device.clone()).map_err(|error| error.to_string())?;
@@ -395,7 +387,7 @@ fn capture_direct_frame(device: &Arc<RenderDevice>, view: FrameView<'_>, assets:
     }
 }
 
-#[cfg(all(test, any(target_os = "macos", target_os = "ios")))]
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
     use octara_render_metal::SubmitBackend;

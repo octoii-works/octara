@@ -226,7 +226,6 @@ fn pickers(build: &mut BuildCx<'_>, controls: Controls) -> El {
     let channels = build.list_from([("beta", Choice::new("Beta")), ("stable", Choice::new("Stable"))]);
     let platforms = build.list_from([
         ("macos", Choice::new("macOS")),
-        ("ios", Choice::new("iOS")),
         ("windows", Choice::new("Windows")),
         ("linux", Choice::new("Linux")),
         ("web", Choice::new("Web")),

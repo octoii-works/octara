@@ -75,7 +75,6 @@ fn restyling_an_accepted_edit_preserves_the_queued_native_suffix() {
     let editor = EditorSession::active(&tree).unwrap();
     let mut active = view(editor.editor());
     active.session = editor.id();
-    assert_eq!(bridge.sync_changes(Some(&active)), SyncOutcome::default());
     assert_eq!(bridge.sync(Some(&active)), SyncOutcome::default());
     let predicted = bridge.session().unwrap().editor();
     assert_eq!(predicted.value(), "A😀");
@@ -101,10 +100,8 @@ fn rejection_restores_authority_and_discards_dependent_edits() {
     assert!(bridge.edit(insert("X")));
     assert!(bridge.edit(insert("Y")));
     assert!(bridge.take().is_some());
-    let planned = bridge.sync_changes(Some(&active));
-    assert!(planned.rejected && planned.text_changed);
-    assert_ne!(bridge.session().unwrap().rope().as_str(), "before");
-    assert_eq!(bridge.sync(Some(&active)), planned);
+    let outcome = bridge.sync(Some(&active));
+    assert!(outcome.rejected && outcome.text_changed);
     assert_eq!(bridge.session().unwrap().rope().as_str(), "before");
     assert!(bridge.take().is_none());
 }
@@ -116,8 +113,6 @@ fn utf16_ranges_preserve_surrogate_boundaries() {
     assert_eq!(native_range(&rope, 1..5), Some(1..3));
     assert_eq!(utf16_range(&rope, 2..2), Some(1..1));
     assert_eq!(utf16_range(&rope, 2..3), Some(1..5));
-    assert_eq!(utf16_offset(&rope, 3), 5);
-    assert_eq!(utf16_offset(&rope, 9), rope.len());
     assert_eq!(utf16_range(&rope, 7..9), None);
 }
 
@@ -148,9 +143,7 @@ fn shared_geometry_reports_visual_emoji_bounds_and_directional_selection() {
     let session = bridge.session().unwrap();
     let rect = Rect::new(5.0, 7.0, 20.0, 12.0);
     assert_eq!(session.first_rect(0..4), Some((0..4, rect)));
-    assert_eq!(session.selection_rects(0..4), [SelectionBox { range: 0..4, rect, rtl: false }]);
     assert_eq!(session.character_index_at(Point::new(23.0, 12.0)), Some(4));
-    assert_eq!(session.closest_character_index_at(Point::new(23.0, -100.0)), Some(4));
     assert_eq!(session.character_index_at(Point::new(23.0, -100.0)), None);
     assert!(bridge.select((4, 0)));
     assert_eq!(bridge.session().and_then(BridgeSession::selection), Some((4, 0)));

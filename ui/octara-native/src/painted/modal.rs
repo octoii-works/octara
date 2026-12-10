@@ -55,7 +55,7 @@ fn frame_with_alignment(state: DialogState, id: &str, panel: El, distribute: Dis
 }
 
 pub(crate) fn usable_bounds(viewport: &SurfaceViewport) -> Rect {
-    if viewport.fold.is_some() || !viewport.occlusions.is_empty() {
+    if !viewport.occlusions.is_empty() {
         return viewport.overlay_bounds_for(None);
     }
     let size = viewport.unobscured_size();

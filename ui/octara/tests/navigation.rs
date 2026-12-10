@@ -11,7 +11,7 @@ use octara::model::scene::geometry::{LayoutBox, Point, SurfaceViewport};
 use octara::module::{CallTicket, ModuleCallCx, ModuleError, ModuleEvent, ModuleId, ModuleInstallCx, OctaraModule};
 use octara::prelude::*;
 use octara::tree::{NodeId, RuntimeOp, ScrollUpdate, Tree, TreeDelta};
-use octara::{BackPhase, CommitOutput, HostEngine, HostReply, Input, InteractionEvent, ProjectError, ProjectFeedback};
+use octara::{CommitOutput, HostEngine, HostReply, Input, InteractionEvent, ProjectError, ProjectFeedback};
 
 struct TestHost;
 
@@ -387,61 +387,6 @@ fn route_mount_modes_preserve_or_reset_page_identity_and_editor_state() {
     }
 }
 
-#[test]
-fn native_back_commits_once_and_uses_guards_for_the_active_page() {
-    let mut app = app();
-    let (nav, block) = app.build(|b| (b.navigator("root"), b.signal(true))).unwrap();
-    let progress = Arc::new(Mutex::new(None));
-    let captured = progress.clone();
-    let window = app
-        .open_surface(SurfaceOptions::default(), move |build| {
-            *captured.lock().unwrap() = Some(build.env().back_progress);
-            route_stack(nav, RouteMount::KeepAlive, move |b, route| {
-                if *route == "form" {
-                    b.on_before_leave(nav, move |r, _, _| !r.get(block));
-                }
-                text(*route)
-            })
-        })
-        .unwrap();
-    let back = |app: &mut App, token, phase| {
-        app.dispatch(window, Input::Interaction(InteractionEvent::BackGesture { id: token, phase })).unwrap().handled
-    };
-
-    let progress = progress.lock().unwrap().unwrap();
-    let current_progress = |app: &mut App| app.update_surface(window, |write| write.get(progress)).unwrap();
-    assert!(app.surface(window).unwrap().runtime().back_target().is_none());
-    assert!(!back(&mut app, 1, BackPhase::Started));
-    app.update(|w| assert!(nav.push(w, "form"))).unwrap();
-    assert!(app.surface(window).unwrap().runtime().back_target().is_some());
-    assert!(back(&mut app, 2, BackPhase::Started));
-    assert!(back(&mut app, 2, BackPhase::Progress(0.8)));
-    assert_eq!(current_progress(&mut app), Some(0.8));
-    assert!(!back(&mut app, 1, BackPhase::Cancelled));
-    assert_eq!(current_progress(&mut app), Some(0.8));
-    assert!(!back(&mut app, 2, BackPhase::Completed));
-    assert_eq!(current_progress(&mut app), None);
-    assert_eq!(app.update(|w| w.read(|r| nav.current(r))).unwrap(), "form");
-    app.update(|w| w.set(block, false)).unwrap();
-    assert!(back(&mut app, 3, BackPhase::Started));
-    assert!(back(&mut app, 3, BackPhase::Cancelled));
-    assert_eq!(current_progress(&mut app), None);
-    assert!(!back(&mut app, 3, BackPhase::Completed));
-    assert!(back(&mut app, 4, BackPhase::Started));
-    app.update(|w| assert!(nav.pop(w))).unwrap();
-    app.update(|w| {
-        w.set(block, true);
-        assert!(nav.go(w, 1)); // The retained form's guard does not apply to root.
-        w.set(block, false);
-    })
-    .unwrap();
-    assert!(!back(&mut app, 4, BackPhase::Completed));
-    assert!(back(&mut app, 5, BackPhase::Started));
-    assert!(back(&mut app, 5, BackPhase::Completed));
-    assert!(!back(&mut app, 5, BackPhase::Completed));
-    assert!(app.surface(window).unwrap().runtime().back_target().is_none());
-    assert_eq!(app.update(|w| w.read(|r| nav.current(r))).unwrap(), "root");
-}
 #[test]
 fn prepared_application_cannot_mount_into_another_runtime() {
     let mut original = App::new(|_, _| unreachable!("no window requested"));

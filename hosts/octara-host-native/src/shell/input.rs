@@ -34,17 +34,10 @@ impl Shell {
             input,
             Input::Editor(_) | Input::Interaction(InteractionEvent::WindowActive(_)) | Input::Host(HostReply::FocusChanged { .. })
         );
-        let mut keyboard_open = None;
-        if let Some(host) = self.windows.get_mut(&id) {
-            let open = host.os.scene().is_some_and(|scene| scene.keyboard_open());
-            self.app.runtime_mut().set_keyboard_open(id, open);
-            keyboard_open = Some(open);
-        }
         if let Some(hook) = &mut self.hook {
             hook.before_input(&self.app, id, &input);
         }
-        let receipt =
-            tracing::dispatch_frame_inputs(&mut self.app, &mut self.hook, id, [TimedPacket::at(input, event_time)], time, keyboard_open);
+        let receipt = tracing::dispatch_frame_inputs(&mut self.app, &mut self.hook, id, [TimedPacket::at(input, event_time)], time);
         if resync_editor
             && let Some(host) = self.windows.get_mut(&id)
             && let Some(runtime) = self.app.runtime().surface(id)
@@ -349,8 +342,6 @@ impl Shell {
             host.pointer = Some(position);
             host.pointer_modifiers = modifiers;
         }
-        let keyboard_open = host.os.scene().is_some_and(|scene| scene.keyboard_open());
-        self.app.runtime_mut().set_keyboard_open(id, keyboard_open);
         if let Some(hook) = self.hook.as_mut() {
             for packet in &self.frame_input.packets {
                 hook.before_input(&self.app, id, &Input::Interaction(packet.event));
@@ -365,7 +356,7 @@ impl Shell {
             }
         }
         let events = self.frame_input.drain().map(|packet| packet.map(Input::Interaction));
-        let result = tracing::dispatch_frame_inputs(&mut self.app, &mut self.hook, id, events, time, Some(keyboard_open));
+        let result = tracing::dispatch_frame_inputs(&mut self.app, &mut self.hook, id, events, time);
         if host.pointer != previous
             && let Some(runtime) = self.app.runtime().surface(id)
         {

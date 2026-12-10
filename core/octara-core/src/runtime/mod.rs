@@ -47,8 +47,8 @@ pub use navigation::Navigator;
 pub use scroll::{PlatformScrollPhysics, ScrollPhysics, ScrollWindow, ScrollWindowSubscription};
 pub use surface::SurfaceTree;
 pub use surface::{
-    HandlerEvent, HandlerOutcome, MountCx, StatusBarStyle, SurfaceChromeMetrics, SurfaceGeometry, SurfaceGeometryRequest, SurfaceId,
-    SurfaceOptions, SurfacePresentation, SurfaceRuntime, SystemPreferences, TitlebarStyle, UserAttention, WindowMaterial,
+    HandlerEvent, HandlerOutcome, MountCx, SurfaceChromeMetrics, SurfaceGeometry, SurfaceGeometryRequest, SurfaceId, SurfaceOptions,
+    SurfacePresentation, SurfaceRuntime, SystemPreferences, TitlebarStyle, UserAttention, WindowMaterial,
 };
 pub use task::{Resource, ResourceState, TaskCx, VirtualClock};
 pub use tooltip::HoveredTooltip;

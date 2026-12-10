@@ -22,7 +22,7 @@ use octara::module::{
 use octara::{El, IntoProp, Prop, typed_native_view};
 use std::any::Any;
 
-#[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 mod apple;
 #[cfg(all(feature = "platform", target_arch = "wasm32", target_os = "unknown"))]
 mod browser;
@@ -114,8 +114,8 @@ impl OctaraModule for WebModule {
                     Ok(headless::Mock::new(props, context.emitter, control.clone()))
                 })
             }
-            #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
-            (HostSurfaceKind::MacOs | HostSurfaceKind::Ios, None) => cx.native_views().register::<apple::Instance>(),
+            #[cfg(all(feature = "platform", target_os = "macos"))]
+            (HostSurfaceKind::MacOs, None) => cx.native_views().register::<apple::Instance>(),
             #[cfg(all(feature = "platform", target_os = "linux"))]
             (HostSurfaceKind::Linux, None) => cx.native_views().register::<linux::GtkView>(),
             #[cfg(all(feature = "platform", target_arch = "wasm32", target_os = "unknown"))]

@@ -90,7 +90,7 @@ pub trait RpcMethod: 'static {
 pub(crate) struct RpcCall {
     pub(crate) method: &'static str,
     pub(crate) request_id: String,
-    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios", target_os = "linux")))]
+    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "linux")))]
     pub(crate) args: Value,
     method_type: TypeId,
 }
@@ -98,12 +98,12 @@ pub(crate) struct RpcCall {
 impl RpcCall {
     pub(crate) fn new<M: RpcMethod>(request_id: String, args: M::Input) -> Result<Self, ModuleError> {
         let args = serde_json::to_value(args).map_err(|error| ModuleError::InvalidArgs(error.to_string()))?;
-        #[cfg(not(all(feature = "platform", any(target_os = "macos", target_os = "ios", target_os = "linux"))))]
+        #[cfg(not(all(feature = "platform", any(target_os = "macos", target_os = "linux"))))]
         drop(args);
         Ok(Self {
             method: M::NAME,
             request_id,
-            #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios", target_os = "linux")))]
+            #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "linux")))]
             args,
             method_type: TypeId::of::<M>(),
         })
@@ -341,7 +341,7 @@ impl WebViewProps {
     }
 
     /// Supplies local paths for a trusted document's file input. Return `None` to cancel.
-    /// Available in the native WebKit view on macOS and iOS.
+    /// Available in the native WebKit view on macOS.
     pub fn on_file_picker(mut self, handler: impl Fn(FilePickerRequest) -> Option<Vec<PathBuf>> + Send + Sync + 'static) -> Self {
         self.picker = Some(Handler::new(handler));
         self
@@ -397,7 +397,7 @@ impl WebViewProps {
         scheme_allowed && self.sandbox.as_ref().is_none_or(|policy| policy.permits(url))
     }
 
-    #[cfg(any(test, all(feature = "platform", any(target_os = "macos", target_os = "ios", target_os = "linux"))))]
+    #[cfg(any(test, all(feature = "platform", any(target_os = "macos", target_os = "linux"))))]
     pub(crate) fn origin_is_trusted(&self, url: &Url) -> bool {
         let Some(origin) = canonical_origin(url) else { return false };
         self.trusted.contains(&origin) && (matches!(url.scheme(), "http" | "https") || self.schemes.contains_key(url.scheme()))

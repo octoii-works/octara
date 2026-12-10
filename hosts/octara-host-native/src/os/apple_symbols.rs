@@ -2,7 +2,6 @@
 
 mod vector;
 
-#[cfg(target_os = "macos")]
 use objc2::AnyThread;
 use objc2::rc::Retained;
 use objc2_core_foundation::{CFRetained, CGPoint, CGRect, CGSize};
@@ -15,32 +14,22 @@ use octara_core::model::scene::paint::{Icon, Image, SymbolIcon, SymbolRendering,
 use octara_core::model::surface::host::capabilities::HostSurfaceKind;
 use octara_pipeline::{ResolvedSymbol, SymbolResolver};
 
-#[cfg(target_os = "macos")]
 use objc2_app_kit::{
     NSColor as PlatformColor, NSFontWeightBlack, NSFontWeightBold, NSFontWeightHeavy, NSFontWeightLight, NSFontWeightMedium,
     NSFontWeightRegular, NSFontWeightSemibold, NSFontWeightThin, NSFontWeightUltraLight, NSGraphicsContext, NSImage as PlatformImage,
     NSImageSymbolConfiguration as Configuration, NSImageSymbolScale,
-};
-#[cfg(target_os = "ios")]
-use objc2_ui_kit::{
-    UIColor as PlatformColor, UIGraphicsPopContext, UIGraphicsPushContext, UIImage as PlatformImage, UIImageRenderingMode,
-    UIImageSymbolConfiguration as Configuration, UIImageSymbolScale, UIImageSymbolWeight,
 };
 
 pub(crate) struct AppleSymbols;
 
 impl SymbolResolver for AppleSymbols {
     fn surface(&self) -> HostSurfaceKind {
-        if cfg!(target_os = "macos") { HostSurfaceKind::MacOs } else { HostSurfaceKind::Ios }
+        HostSurfaceKind::MacOs
     }
 
     fn resolve(&self, symbol: &SymbolIcon, points: f32, backing_scale: f32) -> Option<ResolvedSymbol> {
         let image = native_image(symbol, points)?;
-        #[cfg(target_os = "macos")]
         let size = image.size();
-        #[cfg(target_os = "ios")]
-        // SAFETY: A system symbol has an initialized image size.
-        let size = unsafe { image.size() };
         let size = Size::new(size.width as f32, size.height as f32);
         let tint = matches!(symbol.rendering, SymbolRendering::Monochrome | SymbolRendering::Hierarchical);
         let pixels = rasterize(&image, size, backing_scale, tint)?;
@@ -57,11 +46,7 @@ fn color_configuration(rendering: &SymbolRendering) -> Retained<Configuration> {
                 .iter()
                 .map(|color| {
                     let [r, g, b, a] = color.components.map(f64::from);
-                    #[cfg(target_os = "macos")]
-                    let color = PlatformColor::colorWithSRGBRed_green_blue_alpha(r, g, b, a);
-                    #[cfg(target_os = "ios")]
-                    let color = PlatformColor::colorWithRed_green_blue_alpha(r, g, b, a);
-                    color
+                    PlatformColor::colorWithSRGBRed_green_blue_alpha(r, g, b, a)
                 })
                 .collect();
             Configuration::configurationWithPaletteColors(&NSArray::from_retained_slice(&colors))
@@ -70,7 +55,6 @@ fn color_configuration(rendering: &SymbolRendering) -> Retained<Configuration> {
     }
 }
 
-#[cfg(target_os = "macos")]
 pub(super) fn native_image(symbol: &SymbolIcon, points: f32) -> Option<Retained<PlatformImage>> {
     let name = NSString::from_str(symbol.apple.as_deref()?);
     let scale = match symbol.scale {
@@ -97,30 +81,6 @@ pub(super) fn native_image(symbol: &SymbolIcon, points: f32) -> Option<Retained<
     PlatformImage::imageWithSystemSymbolName_accessibilityDescription(&name, None)?.imageWithSymbolConfiguration(&configuration)
 }
 
-#[cfg(target_os = "ios")]
-pub(super) fn native_image(symbol: &SymbolIcon, points: f32) -> Option<Retained<PlatformImage>> {
-    let name = NSString::from_str(symbol.apple.as_deref()?);
-    let scale = match symbol.scale {
-        SymbolScale::Small => UIImageSymbolScale::Small,
-        SymbolScale::Medium => UIImageSymbolScale::Medium,
-        SymbolScale::Large => UIImageSymbolScale::Large,
-    };
-    let weight = match symbol.weight {
-        SymbolWeight::UltraLight => UIImageSymbolWeight::UltraLight,
-        SymbolWeight::Thin => UIImageSymbolWeight::Thin,
-        SymbolWeight::Light => UIImageSymbolWeight::Light,
-        SymbolWeight::Regular => UIImageSymbolWeight::Regular,
-        SymbolWeight::Medium => UIImageSymbolWeight::Medium,
-        SymbolWeight::Semibold => UIImageSymbolWeight::Semibold,
-        SymbolWeight::Bold => UIImageSymbolWeight::Bold,
-        SymbolWeight::Heavy => UIImageSymbolWeight::Heavy,
-        SymbolWeight::Black => UIImageSymbolWeight::Black,
-    };
-    let configuration = Configuration::configurationWithPointSize_weight_scale(f64::from(points), weight, scale);
-    PlatformImage::systemImageNamed_withConfiguration(&name, Some(&configuration))?
-        .imageByApplyingSymbolConfiguration(&color_configuration(&symbol.rendering))
-}
-
 pub(crate) fn icon_image(icon: &Icon, points: f32) -> Option<Retained<PlatformImage>> {
     let vector = match icon {
         Icon::Vector(vector) => vector,
@@ -138,30 +98,17 @@ pub(crate) fn icon_image(icon: &Icon, points: f32) -> Option<Retained<PlatformIm
             if !scale.is_finite() || scale <= 0.0 {
                 return None;
             }
-            #[cfg(target_os = "macos")]
             return Some(PlatformImage::initWithCGImage_size(
                 PlatformImage::alloc(),
                 image,
                 CGSize::new(width as f64 / scale, height as f64 / scale),
             ));
-            #[cfg(target_os = "ios")]
-            return Some(PlatformImage::imageWithCGImage_scale_orientation(image, scale, objc2_ui_kit::UIImageOrientation::Up));
         }
     };
     let (image, size) = vector::rasterize(vector, points)?;
-    #[cfg(target_os = "macos")]
-    {
-        let image = PlatformImage::initWithCGImage_size(PlatformImage::alloc(), &image, size);
-        image.setTemplate(true);
-        Some(image)
-    }
-    #[cfg(target_os = "ios")]
-    {
-        use objc2_ui_kit::UIImageOrientation;
-        let _ = size;
-        let image = PlatformImage::imageWithCGImage_scale_orientation(&image, 2.0, UIImageOrientation::Up);
-        Some(image.imageWithRenderingMode(UIImageRenderingMode::AlwaysTemplate))
-    }
+    let image = PlatformImage::initWithCGImage_size(PlatformImage::alloc(), &image, size);
+    image.setTemplate(true);
+    Some(image)
 }
 
 fn rasterize(image: &PlatformImage, size: Size, scale: f32, tint: bool) -> Option<Image> {
@@ -189,7 +136,6 @@ fn rasterize(image: &PlatformImage, size: Size, scale: f32, tint: bool) -> Optio
     Some(Image::rgba(width as u32, height as u32, rgba))
 }
 
-#[cfg(target_os = "macos")]
 fn draw(image: &PlatformImage, context: &CGContext, bounds: CGRect) {
     let graphics = NSGraphicsContext::graphicsContextWithCGContext_flipped(context, false);
     NSGraphicsContext::saveGraphicsState_class();
@@ -198,19 +144,7 @@ fn draw(image: &PlatformImage, context: &CGContext, bounds: CGRect) {
     NSGraphicsContext::restoreGraphicsState_class();
 }
 
-#[cfg(target_os = "ios")]
-fn draw(image: &PlatformImage, context: &CGContext, bounds: CGRect) {
-    CGContext::translate_ctm(Some(context), 0.0, bounds.size.height);
-    CGContext::scale_ctm(Some(context), 1.0, -1.0);
-    // SAFETY: The live bitmap context is pushed and popped on the same thread.
-    unsafe {
-        UIGraphicsPushContext(context);
-        image.imageWithRenderingMode(UIImageRenderingMode::AlwaysOriginal).drawInRect(bounds);
-        UIGraphicsPopContext();
-    }
-}
-
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

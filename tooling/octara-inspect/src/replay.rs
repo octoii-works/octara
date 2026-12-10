@@ -396,7 +396,6 @@ pub(crate) fn lifecycle_entry(app: &App, event: &HostLifecycleEvent) -> Entry {
         | WindowDetached { .. }
         | SceneWillConnect
         | SceneDidDisconnect
-        | ScreenshotTaken
         | MemoryPressure(_)
         | WillTerminate => Event::Lifecycle(event.clone()),
         _ => Event::Redacted(Channel::System),

@@ -1,4 +1,4 @@
-//! Optional local inspection for the example binaries, including iOS fixtures.
+//! Optional local inspection for the example binaries.
 
 use octara::prelude::*;
 use octara_host_native::ShellError;

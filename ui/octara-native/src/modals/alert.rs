@@ -76,9 +76,7 @@ impl Alert {
         let Self { open, message, detail, buttons, level, presentation, id, done } = self;
         let action_sheet = matches!(presentation, AlertPresentation::ActionSheet { .. });
         let route = if action_sheet {
-            Route::new(build, |caps| {
-                caps.native_alert && matches!(caps.surface, octara::module::HostSurfaceKind::MacOs | octara::module::HostSurfaceKind::Ios)
-            })
+            Route::new(build, |caps| caps.native_alert && matches!(caps.surface, octara::module::HostSurfaceKind::MacOs))
         } else {
             Route::new(build, |caps| caps.native_alert)
         };

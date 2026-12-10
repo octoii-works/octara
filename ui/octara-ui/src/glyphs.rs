@@ -24,20 +24,20 @@ impl UiGlyph {
     }
 
     fn symbol(self) -> SymbolIcon {
-        let (apple, windows, linux, android) = match self {
-            Self::Close => ("xmark", '\u{E711}', "window-close-symbolic", "close"),
-            Self::Search => ("magnifyingglass", '\u{E721}', "edit-find-symbolic", "search"),
-            Self::Check => ("checkmark", '\u{E73E}', "object-select-symbolic", "check"),
-            Self::Minus => ("minus", '\u{E738}', "list-remove-symbolic", "remove"),
-            Self::Eye => ("eye", '\u{E7B3}', "view-reveal-symbolic", "visibility"),
-            Self::EyeOff => ("eye.slash", '\u{ED1A}', "view-conceal-symbolic", "visibility_off"),
-            Self::ChevronUpDown => ("chevron.up.chevron.down", '\u{E8CB}', "view-sort-ascending-symbolic", "unfold_more"),
-            Self::ChevronLeft => ("chevron.left", '\u{E76B}', "go-previous-symbolic", "chevron_left"),
-            Self::ChevronRight => ("chevron.right", '\u{E76C}', "go-next-symbolic", "chevron_right"),
-            Self::ChevronUp => ("chevron.up", '\u{E70E}', "go-up-symbolic", "expand_less"),
-            Self::ChevronDown => ("chevron.down", '\u{E70D}', "go-down-symbolic", "expand_more"),
+        let (apple, windows, linux) = match self {
+            Self::Close => ("xmark", '\u{E711}', "window-close-symbolic"),
+            Self::Search => ("magnifyingglass", '\u{E721}', "edit-find-symbolic"),
+            Self::Check => ("checkmark", '\u{E73E}', "object-select-symbolic"),
+            Self::Minus => ("minus", '\u{E738}', "list-remove-symbolic"),
+            Self::Eye => ("eye", '\u{E7B3}', "view-reveal-symbolic"),
+            Self::EyeOff => ("eye.slash", '\u{ED1A}', "view-conceal-symbolic"),
+            Self::ChevronUpDown => ("chevron.up.chevron.down", '\u{E8CB}', "view-sort-ascending-symbolic"),
+            Self::ChevronLeft => ("chevron.left", '\u{E76B}', "go-previous-symbolic"),
+            Self::ChevronRight => ("chevron.right", '\u{E76C}', "go-next-symbolic"),
+            Self::ChevronUp => ("chevron.up", '\u{E70E}', "go-up-symbolic"),
+            Self::ChevronDown => ("chevron.down", '\u{E70D}', "go-down-symbolic"),
         };
-        SymbolIcon::new().apple(apple).windows(windows).linux(linux).android(android).fallback(self.geometry(apple))
+        SymbolIcon::new().apple(apple).windows(windows).linux(linux).fallback(self.geometry(apple))
     }
 
     fn geometry(self, name: &str) -> VectorIcon {

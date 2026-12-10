@@ -294,7 +294,7 @@ pub enum StyleCondition {
     Screen(Breakpoint),
     /// Applies at or above the named viewport width.
     Responsive(ResponsiveBreakpoint),
-    /// While input is touch (the app runs on iOS or Android): controls take their touch sizes.
+    /// While input is touch, controls take their touch sizes.
     Touch,
     /// While input uses a pointer.
     Pointer,

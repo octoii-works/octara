@@ -2,7 +2,7 @@
 
 use crate::model::interaction::input::{Chord, KeyEvent, Modifiers};
 use crate::model::surface::menu::Menu;
-use crate::model::surface::surface::{ChromeAction, StatusBarStyle, WindowMaterial};
+use crate::model::surface::surface::{ChromeAction, WindowMaterial};
 use crate::model::surface::surface::{SurfacePresentation, WindowLevel};
 use crate::model::surface::system::UrlPayload;
 use crate::model::theme::Theme;
@@ -93,11 +93,6 @@ impl BuildCx<'_> {
     #[doc(hidden)]
     pub fn bind_window_material(&mut self, source: impl FnMut(&mut ReadCx<'_>) -> WindowMaterial + 'static) {
         self.bind_presentation(source, PresentationUpdate::Material);
-    }
-
-    #[doc(hidden)]
-    pub fn bind_window_status_bar(&mut self, source: impl FnMut(&mut ReadCx<'_>) -> StatusBarStyle + 'static) {
-        self.bind_presentation(source, PresentationUpdate::StatusBar);
     }
 
     #[doc(hidden)]

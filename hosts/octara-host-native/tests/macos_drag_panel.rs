@@ -26,7 +26,7 @@ mod macos {
     use octara::model::interaction::input::{Button, DragItem, PointerKind};
     use octara::model::surface::surface::WindowLevel;
     use octara::model::theme::ColorScheme;
-    use octara::{StatusBarStyle, SurfaceId, SurfaceOptions, SurfacePresentation, WindowMaterial};
+    use octara::{SurfaceId, SurfaceOptions, SurfacePresentation, WindowMaterial};
     use octara_host_native::ShellConfig;
     use octara_host_native::os::{LoopState, OsHost, OsWindow, OsWindowContext, PlatformEvent, PlatformSender, PointerPhase, ShellDriver};
     use std::path::PathBuf;
@@ -131,7 +131,7 @@ mod macos {
                     container_parent: None,
                 },
             )?;
-            window.apply_presentation(TITLE, ColorScheme::Light, WindowMaterial::Opaque, StatusBarStyle::Auto, WindowLevel::Floating);
+            window.apply_presentation(TITLE, ColorScheme::Light, WindowMaterial::Opaque, WindowLevel::Floating);
             window.show();
 
             let app = application();
@@ -144,7 +144,7 @@ mod macos {
             assert_eq!(app.isActive(), self.baseline_active);
             assert_eq!(native.level(), NSFloatingWindowLevel);
             for (level, expected) in [(WindowLevel::AlwaysOnTop, NSStatusWindowLevel), (WindowLevel::Normal, NSNormalWindowLevel)] {
-                window.apply_presentation(TITLE, ColorScheme::Light, WindowMaterial::Opaque, StatusBarStyle::Auto, level);
+                window.apply_presentation(TITLE, ColorScheme::Light, WindowMaterial::Opaque, level);
                 assert_eq!(native.level(), expected);
                 assert!(native.styleMask().contains(NSWindowStyleMask::NonactivatingPanel));
             }

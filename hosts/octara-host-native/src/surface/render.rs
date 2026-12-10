@@ -91,21 +91,6 @@ impl SurfaceSession {
         }
     }
 
-    #[cfg(target_os = "ios")]
-    pub fn prepare_layout_draw(&mut self, generation: &DeviceGeneration) -> bool {
-        // UIKit's layout transaction remains open while the previous drawable retires.
-        if generation.is_lost() || self.surface.finish_previous_frame().is_err() {
-            generation.mark_lost();
-            return false;
-        }
-        self.poll_frame_progress(Instant::now());
-        // The command has retired even if its completion observer has yet to publish telemetry.
-        self.pacing.retire_completed_resize_submission();
-        self.gpu_wake = None;
-        self.outlines.clear();
-        true
-    }
-
     pub fn plan_frame(&mut self, runtime: &SurfaceRuntime, generation: u64, time: &DrawTime) -> Option<SampleRequest> {
         if self.suspended
             || self.configure_needed()
@@ -217,7 +202,7 @@ impl SurfaceSession {
         let ticket = telemetry.map(|telemetry| {
             let mut capabilities =
                 octara_core::model::inspect::telemetry::FrameCapabilities::for_backend(crate::shell::native_frame_backend());
-            #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+            #[cfg(not(target_os = "macos"))]
             {
                 capabilities.present = cfg!(target_os = "linux");
             }
@@ -236,7 +221,7 @@ impl SurfaceSession {
             }
             ticket
         });
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(target_os = "macos")]
         self.report_drawable_stages(&mut target, &time, stamp, telemetry.zip(ticket));
         target.set_frame_reservation(reservation, assets.clone());
         let parameters = FrameParameters { stamp };
@@ -280,9 +265,9 @@ impl SurfaceSession {
         if let Some(presentation) = self.os.presentation() {
             presentation.update_native_input(request.viewport.size, publication.hit_world());
         }
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(target_os = "macos")]
         let mut suboptimal = false;
-        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+        #[cfg(not(target_os = "macos"))]
         let mut suboptimal = submitted.target.suboptimal();
         self.os.pre_present_notify(stamp);
         let mut commit_native_views = || {
@@ -301,9 +286,9 @@ impl SurfaceSession {
                 self.native_mounts.recycle(view);
             }
         };
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(target_os = "macos")]
         let present_request_s = time.trace_stages.then(|| objc2_quartz_core::CACurrentMediaTime());
-        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+        #[cfg(not(target_os = "macos"))]
         let present_request_s = None;
         let presented = match self.os.presentation() {
             Some(presentation) => presentation.present_with_native_views(submitted.target, stamp.native_rev, &mut commit_native_views),
@@ -314,12 +299,12 @@ impl SurfaceSession {
             }),
         };
         if time.trace_stages {
-            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            #[cfg(target_os = "macos")]
             let backend = match _device.submit_backend() {
                 octara_render_metal::SubmitBackend::Metal3 => "metal3",
                 octara_render_metal::SubmitBackend::Metal4 => "metal4",
             };
-            #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+            #[cfg(not(target_os = "macos"))]
             let backend = "vulkan";
             crate::trace::frame_wire(self.id, stamp, backend, storage, prepare_time, submitted.profile, present_request_s);
         }
@@ -340,9 +325,6 @@ impl SurfaceSession {
         self.os.set_maximize_hit_region(publication.hit_world().window_maximize_region(runtime.tree()));
         self.pointer_px = request.pointer_px;
         self.pacing.submit(submitted.progress.clone(), time.interval, display_target);
-        if let Some(scene) = self.os.scene() {
-            scene.did_present();
-        }
         if let Some((telemetry, ticket)) = telemetry.zip(ticket) {
             telemetry.accept_render(ticket);
         }
@@ -383,7 +365,7 @@ impl SurfaceSession {
         }
     }
 
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(target_os = "macos")]
     fn report_drawable_stages(
         &self,
         target: &mut crate::os::Drawable,

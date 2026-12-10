@@ -79,7 +79,7 @@ pub(super) fn package(cx: &Context<'_>) -> Result<(), String> {
     }
     let icon = icon(cx)?;
     let (deb, appimage) = config.tools()?;
-    let binary = cx.build(cx.triple, None, [], &cx.work.join("app"))?;
+    let binary = cx.build(None, [], &cx.work.join("app"))?;
     require_elf(&binary, deb_arch)?;
     let desktop = cx.output.join(format!("{id}.desktop"));
     write(&desktop, desktop_entry(cx, &portals))?;

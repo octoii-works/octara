@@ -74,7 +74,7 @@ fn navigation(build: &mut BuildCx<'_>, state: State) -> El {
                 Scope::Cycle => "cycle",
                 Scope::Project(Project::Studio) => "studio",
                 Scope::Project(Project::Web) => "web",
-                Scope::Project(Project::Mobile) => "mobile",
+                Scope::Project(Project::Desktop) => "desktop",
             };
             Some(row.to_owned())
         },
@@ -95,7 +95,7 @@ fn navigation(build: &mut BuildCx<'_>, state: State) -> El {
             [NativeListRow::new("workspace", "Studio workspace").icon(symbols::folder()).children([
                 NativeListRow::new("studio", "Studio backlog").icon(symbols::folder()),
                 NativeListRow::new("web", "Web").icon(symbols::globe()),
-                NativeListRow::new("mobile", "Mobile").icon(symbols::device_mobile()),
+                NativeListRow::new("desktop", "Desktop").icon(symbols::device_desktop()),
                 NativeListRow::new("cycle", "Current cycle").icon(symbols::calendar_blank()),
             ])],
         )
@@ -114,7 +114,7 @@ fn navigation(build: &mut BuildCx<'_>, state: State) -> El {
             "cycle" => Scope::Cycle,
             "studio" => Scope::Project(Project::Studio),
             "web" => Scope::Project(Project::Web),
-            "mobile" => Scope::Project(Project::Mobile),
+            "desktop" => Scope::Project(Project::Desktop),
             _ => return,
         };
         state.choose(w, scope);

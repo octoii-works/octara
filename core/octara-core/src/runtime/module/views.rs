@@ -22,34 +22,10 @@ use std::sync::{
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub enum RawNativeSurface {
-    AppKit {
-        ns_window: NonNull<c_void>,
-        underlay_view: NonNull<c_void>,
-        overlay_view: NonNull<c_void>,
-    },
-    UiKit {
-        ui_view_controller: NonNull<c_void>,
-        underlay_view: NonNull<c_void>,
-        overlay_view: NonNull<c_void>,
-    },
-    /// The process JavaVM and the host's JNI global references for this surface.
-    Android {
-        vm: NonNull<c_void>,
-        activity: NonNull<c_void>,
-        root_view: NonNull<c_void>,
-    },
-    Win32 {
-        hwnd: NonNull<c_void>,
-        hinstance: Option<NonNull<c_void>>,
-    },
-    Wayland {
-        display: NonNull<c_void>,
-        surface: NonNull<c_void>,
-    },
-    Xlib {
-        display: NonNull<c_void>,
-        window: u64,
-    },
+    AppKit { ns_window: NonNull<c_void>, underlay_view: NonNull<c_void>, overlay_view: NonNull<c_void> },
+    Win32 { hwnd: NonNull<c_void>, hinstance: Option<NonNull<c_void>> },
+    Wayland { display: NonNull<c_void>, surface: NonNull<c_void> },
+    Xlib { display: NonNull<c_void>, window: u64 },
 }
 
 /// A Wayland child surface placed beneath the renderer. The owner destroys the child and its role.

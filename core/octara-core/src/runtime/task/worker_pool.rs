@@ -22,7 +22,7 @@ impl WorkerQos {
     /// Apply a best-effort scheduling hint to the calling native thread.
     #[cfg(not(target_family = "wasm"))]
     pub fn apply_current_thread(self) {
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(target_os = "macos")]
         {
             unsafe extern "C" {
                 fn pthread_set_qos_class_self_np(qos: u32, relative_priority: i32) -> i32;
@@ -198,7 +198,7 @@ mod tests {
                     qos,
                     Box::new(move || {
                         let worker = thread::current();
-                        #[cfg(any(target_os = "macos", target_os = "ios"))]
+                        #[cfg(target_os = "macos")]
                         {
                             unsafe extern "C" {
                                 fn qos_class_self() -> u32;
@@ -206,7 +206,7 @@ mod tests {
                             // SAFETY: This query takes no arguments and reads this thread's QoS.
                             assert_eq!(unsafe { qos_class_self() }, class);
                         }
-                        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+                        #[cfg(not(target_os = "macos"))]
                         let _ = class;
                         report.send((worker.id(), worker.name().unwrap_or_default().to_owned())).unwrap();
                     })

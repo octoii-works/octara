@@ -2,7 +2,7 @@
 
 use octara::{
     diagnostics::{Diagnostic, Severity, codes},
-    prelude::{AppDefinition, Size, Theme, SurfaceOptions},
+    prelude::{AppDefinition, Size, SurfaceOptions, Theme},
 };
 use octara_inspect::{AgentCommand, AgentRequest, HeadlessDriver, transport::InspectTransport};
 use serde::{Deserialize, Serialize};
@@ -91,7 +91,6 @@ fn execute(startup: fn() -> AppDefinition, entry: &str) -> Result<bool, Box<dyn 
 struct WindowOverrides {
     size: Option<Size>,
     theme: Option<ThemeName>,
-    touch: Option<bool>,
 }
 
 impl WindowOverrides {
@@ -104,9 +103,6 @@ impl WindowOverrides {
                 ThemeName::Light => Theme::system(octara::ColorScheme::Light),
                 ThemeName::Dark => Theme::system(octara::ColorScheme::Dark),
             };
-        }
-        if let Some(touch) = self.touch {
-            window.touch = touch;
         }
     }
 }
@@ -132,8 +128,6 @@ struct CheckSize {
     name: String,
     width: f32,
     height: f32,
-    #[serde(default)]
-    touch: bool,
 }
 
 #[derive(Deserialize)]
@@ -175,8 +169,8 @@ fn check(startup: fn() -> AppDefinition, options: CheckOptions) -> Result<CheckR
     let themes = options.themes.unwrap_or_else(|| vec![ThemeName::Light, ThemeName::Dark]);
     let sizes = options.sizes.unwrap_or_else(|| {
         vec![
-            CheckSize { name: "phone".into(), width: 390.0, height: 844.0, touch: true },
-            CheckSize { name: "desktop".into(), width: 1280.0, height: 800.0, touch: false },
+            CheckSize { name: "compact".into(), width: 800.0, height: 600.0 },
+            CheckSize { name: "desktop".into(), width: 1280.0, height: 800.0 },
         ]
     });
     if themes.is_empty()
@@ -195,7 +189,7 @@ fn check(startup: fn() -> AppDefinition, options: CheckOptions) -> Result<CheckR
         for size in &sizes {
             let cell = format!("{}/{}", theme.name(), size.name);
             let mut driver = HeadlessDriver::default();
-            let overrides = WindowOverrides { size: Some(Size::new(size.width, size.height)), theme: Some(theme), touch: Some(size.touch) };
+            let overrides = WindowOverrides { size: Some(Size::new(size.width, size.height)), theme: Some(theme) };
             startup().launch_with_window_options(driver.app_mut(), None, |window| overrides.apply(window))?;
             let windows: Vec<_> = driver.app().runtime().windows().map(|(&window, _)| window).collect();
             if windows.is_empty() {

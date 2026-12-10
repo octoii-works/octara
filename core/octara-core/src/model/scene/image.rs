@@ -1,7 +1,7 @@
 //! Image sources, immutable pixel samples, and external render resources.
 
 mod video;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub use video::CoreVideoFrame;
 pub use video::{VideoColor, VideoPrimaries, VideoTransfer, YcbcrMatrix};
 

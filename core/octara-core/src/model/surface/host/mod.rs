@@ -8,7 +8,7 @@ use crate::model::scene::geometry::{Size, SurfaceViewport, Vec2};
 use crate::model::scene::identity::{ExitTicket, SurfaceId, TargetGuard};
 use crate::model::surface::menu::Menu;
 use crate::model::surface::native::{NativeMeasureTicket, TypedNativeCommand};
-use crate::model::surface::surface::{ChromeAction, StatusBarStyle, SurfaceChrome, SurfaceChromeMetrics, WindowMaterial};
+use crate::model::surface::surface::{ChromeAction, SurfaceChrome, SurfaceChromeMetrics, WindowMaterial};
 use crate::model::surface::surface::{SurfaceGeometry, SurfaceGeometryRequest, SystemPreferences, UserAttention, WindowLevel};
 use crate::model::theme::ColorScheme;
 use capabilities::{HostCapabilities, HostControlMetrics};
@@ -26,22 +26,9 @@ pub enum HostCommand {
 
 #[derive(Debug)]
 pub enum SurfaceChromeUpdate {
-    Presentation {
-        window: SurfaceId,
-        title: Arc<str>,
-        color_scheme: ColorScheme,
-        material: WindowMaterial,
-        status_bar: StatusBarStyle,
-        level: WindowLevel,
-    },
-    Controls {
-        window: SurfaceId,
-        chrome: Box<SurfaceChrome>,
-    },
-    Geometry {
-        window: SurfaceId,
-        geometry: SurfaceGeometryRequest,
-    },
+    Presentation { window: SurfaceId, title: Arc<str>, color_scheme: ColorScheme, material: WindowMaterial, level: WindowLevel },
+    Controls { window: SurfaceId, chrome: Box<SurfaceChrome> },
+    Geometry { window: SurfaceId, geometry: SurfaceGeometryRequest },
     Menus(Vec<Menu>),
     AppBadge(Option<Arc<str>>),
 }

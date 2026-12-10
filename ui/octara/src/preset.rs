@@ -1,15 +1,5 @@
 //! Additive authoring profiles. The application selects its host independently.
 
-#[cfg(feature = "preset-mobile")]
-pub mod mobile {
-    use crate::{SurfaceOptions, SurfaceViewport};
-
-    /// Uses the host's scale and safe area with touch interaction enabled.
-    pub fn window_options(viewport: SurfaceViewport) -> SurfaceOptions {
-        SurfaceOptions { viewport, touch: true, ..SurfaceOptions::default() }
-    }
-}
-
 #[cfg(feature = "preset-web-lite")]
 pub mod web_lite {
     use crate::{SurfaceOptions, SurfaceViewport};

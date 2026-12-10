@@ -1,4 +1,4 @@
-use super::{Target, android, apple, linux, web};
+use super::{apple, linux, web};
 use crate::app_package::{invalid, require_directory};
 use octara_cli::harness;
 use octara_core::model::scene::image::AssetHandle;
@@ -14,9 +14,7 @@ use std::{
 #[serde(default)]
 struct Document {
     application: ApplicationOptions,
-    android: android::Config,
     macos: apple::Macos,
-    ios: apple::Ios,
     linux: linux::Config,
     web: web::Config,
 }
@@ -44,9 +42,7 @@ pub(crate) struct Application {
 pub(crate) struct Config {
     pub(crate) application: Application,
     pub(super) entry: Entry,
-    pub(super) android: android::Config,
     pub(super) macos: apple::Macos,
-    pub(super) ios: apple::Ios,
     pub(crate) linux: linux::Config,
     pub(crate) web: web::Config,
 }
@@ -67,14 +63,14 @@ impl Entry {
 
 impl Config {
     pub(super) fn has_binary(directory: &Path) -> bool {
-        has_config(directory, "application", "bin")
+        let Ok(source) = fs::read_to_string(directory.join("octara.toml")) else {
+            return false;
+        };
+        toml::from_str::<toml::Table>(&source)
+            .is_ok_and(|table| table.get("application").and_then(toml::Value::as_table).is_some_and(|app| app.contains_key("bin")))
     }
 
-    pub(super) fn has_android_library(directory: &Path) -> bool {
-        has_config(directory, "android", "library")
-    }
-
-    pub(crate) fn load(app: &harness::Project, target: Target) -> Result<Self, String> {
+    pub(super) fn load(app: &harness::Project) -> Result<Self, String> {
         let path = app.manifest_dir.join("octara.toml");
         let malformed = |message: &str| format!("{}: {}", path.display(), invalid(message));
         let document: Document = match fs::read_to_string(&path) {
@@ -91,31 +87,25 @@ impl Config {
             (Some(bin), None) => Entry::Binary(bin),
             (None, hook) => Entry::Runner { shell_hook: hook.map(|hook| shell_hook(&hook).map_err(malformed)).transpose()? },
         };
-        let is_android = matches!(target, Target::Android);
         let id = options.id.unwrap_or_else(|| {
             let package = app.package.replace('_', "-");
             let label = package.trim_matches('-');
-            let id = if label.as_bytes().first().is_some_and(u8::is_ascii_alphabetic) {
+            if label.as_bytes().first().is_some_and(u8::is_ascii_alphabetic) {
                 format!("org.octara.{label}")
             } else if label.is_empty() {
                 "org.octara.app".into()
             } else {
                 format!("org.octara.app-{label}")
-            };
-            if is_android { id.replace('-', "_") } else { id }
+            }
         });
-        let separator = if is_android { b'_' } else { b'-' };
         if id.len() > 255
             || !id.contains('.')
             || !id.split('.').all(|part| {
                 part.as_bytes().first().is_some_and(u8::is_ascii_alphabetic)
-                    && (is_android || part.as_bytes().last().is_some_and(u8::is_ascii_alphanumeric))
-                    && part.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == separator)
+                    && part.as_bytes().last().is_some_and(u8::is_ascii_alphanumeric)
+                    && part.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
             })
         {
-            if is_android {
-                return Err(malformed("[application] id must use Android application ID syntax, for example com.example.my_app"));
-            }
             return Err(malformed("[application] id must be a reverse-DNS identifier"));
         }
         let name = options.name.unwrap_or_else(|| app.package.clone());
@@ -143,21 +133,11 @@ impl Config {
         Ok(Self {
             application: Application { id, name, version, description, icon: options.icon },
             entry,
-            android: document.android,
             macos: document.macos,
-            ios: document.ios,
             linux: document.linux,
             web: document.web,
         })
     }
-}
-
-fn has_config(directory: &Path, section: &str, key: &str) -> bool {
-    let Ok(source) = fs::read_to_string(directory.join("octara.toml")) else {
-        return false;
-    };
-    toml::from_str::<toml::Table>(&source)
-        .is_ok_and(|table| table.get(section).and_then(toml::Value::as_table).is_some_and(|values| values.contains_key(key)))
 }
 
 fn shell_hook(value: &str) -> Result<String, &'static str> {

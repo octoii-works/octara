@@ -44,9 +44,7 @@ impl TypedNativeView for Video {
     type Command = VideoCommand;
 
     fn supports_slot(surface: HostSurfaceKind, slot: NativeSlot) -> bool {
-        slot == NativeSlot::Media
-            && ((cfg!(target_os = "macos") && surface == HostSurfaceKind::MacOs)
-                || (cfg!(target_os = "ios") && surface == HostSurfaceKind::Ios))
+        surface == HostSurfaceKind::MacOs && slot == NativeSlot::Media
     }
 
     fn create(

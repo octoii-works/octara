@@ -141,8 +141,7 @@ impl OctaraModule for ProbeModule {
         cx.native_views().register_with::<ProbeView>(move |context, props, _, _| {
             let surface = context.surface;
             match (surface.kind(), surface.raw_native()) {
-                (HostSurfaceKind::MacOs, Some(RawNativeSurface::AppKit { underlay_view, overlay_view, .. }))
-                | (HostSurfaceKind::Ios, Some(RawNativeSurface::UiKit { underlay_view, overlay_view, .. })) => {
+                (HostSurfaceKind::MacOs, Some(RawNativeSurface::AppKit { underlay_view, overlay_view, .. })) => {
                     assert_ne!(underlay_view, overlay_view);
                 }
                 (HostSurfaceKind::Windows, Some(RawNativeSurface::Win32 { .. }))

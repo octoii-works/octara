@@ -30,7 +30,6 @@ impl AppRuntime {
     ) -> bool {
         match event {
             InteractionEvent::Wheel { pos, delta, phase, .. } => self.scroll_wheel(id, pos, delta, phase, time),
-            InteractionEvent::BackGesture { id: token, phase } => self.back_gesture(id, token, phase),
             InteractionEvent::Gesture(event) => {
                 let window = self.windows.get_mut(&id).expect("known window");
                 let intent = window.arbiter.gesture(&window.tree, event, |pos| {
@@ -52,8 +51,6 @@ impl AppRuntime {
                     }
                     if active {
                         self.menu_window = Some(id);
-                    } else {
-                        window.back = None;
                     }
                 }
                 if let InteractionEvent::Key(key) = event

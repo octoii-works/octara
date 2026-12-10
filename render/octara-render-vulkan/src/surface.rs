@@ -199,14 +199,7 @@ impl Swapchain {
         if extent.width == 0 || extent.height == 0 {
             return Err(VulkanError::OutOfDate);
         }
-        let alpha = if transparent {
-            vk::CompositeAlphaFlagsKHR::PRE_MULTIPLIED
-        } else if cfg!(target_os = "android") && caps.supported_composite_alpha.contains(vk::CompositeAlphaFlagsKHR::INHERIT) {
-            // Android presents through the opaque SurfaceView's compositor layer.
-            vk::CompositeAlphaFlagsKHR::INHERIT
-        } else {
-            vk::CompositeAlphaFlagsKHR::OPAQUE
-        };
+        let alpha = if transparent { vk::CompositeAlphaFlagsKHR::PRE_MULTIPLIED } else { vk::CompositeAlphaFlagsKHR::OPAQUE };
         if !caps.supported_composite_alpha.contains(alpha) {
             return Err(VulkanError::Invalid("the Vulkan surface does not support the requested alpha compositing"));
         }
@@ -409,9 +402,6 @@ unsafe fn create_surface(probe: &Probe, display: RawDisplayHandle, window: RawWi
                     None,
                 )
             }
-            #[cfg(target_os = "android")]
-            (RawDisplayHandle::Android(_), RawWindowHandle::AndroidNdk(window)) => khr::android_surface::Instance::new(entry, instance)
-                .create_android_surface(&vk::AndroidSurfaceCreateInfoKHR::default().window(window.a_native_window.as_ptr().cast()), None),
             _ => return Err(VulkanError::Invalid("these native handles do not identify a Vulkan surface")),
         }
     }?;

@@ -180,7 +180,7 @@ dependency = {{ path = "dependency" }}
             r#"[module]
 id = "fixture.dependency"
 schema = 1
-[ios.info_plist]
+[macos.info_plist]
 NSCameraUsageDescription = "${unconfigured}"
 [web.headers]
 X-App = "fixture"

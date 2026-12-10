@@ -23,7 +23,7 @@ use std::ptr::NonNull;
 use super::*;
 
 pub(super) fn supports(host: HostSurfaceKind) -> bool {
-    matches!(host, HostSurfaceKind::MacOs | HostSurfaceKind::Ios)
+    host == HostSurfaceKind::MacOs
 }
 
 pub(super) fn permission() -> PermissionStatus {

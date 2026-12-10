@@ -20,7 +20,7 @@ pub enum InputMode {
 }
 
 pub use crate::model::scene::geometry::SizeClass;
-use crate::model::scene::geometry::{DisplayFold, SurfaceViewport};
+use crate::model::scene::geometry::SurfaceViewport;
 
 impl SizeClass {
     pub(crate) fn for_width(width: f32, theme: &Theme) -> Self {
@@ -176,11 +176,9 @@ environment! {
     tint: Color = Theme::system(crate::model::theme::ColorScheme::Light).get(ColorToken::Accent),
     size_class: SizeClass = SizeClass::Regular,
     vertical_size_class: SizeClass = SizeClass::Regular,
-    display_fold: Option<DisplayFold> = None,
     is_enabled: bool = true,
     appears_active: bool = true,
     input_mode: InputMode = InputMode::Pointer,
-    back_progress: Option<f32> = None,
     contrast: Contrast = Contrast::Standard,
     legibility_weight: LegibilityWeight = LegibilityWeight::Regular,
     reduce_motion: bool = false,
@@ -206,10 +204,8 @@ impl EnvSignals {
             tint: build.signal(theme.get(ColorToken::Accent)),
             size_class: build.signal(horizontal_class(viewport, theme)),
             vertical_size_class: build.signal(vertical_class(viewport)),
-            display_fold: build.signal(viewport.fold),
             appears_active: build.signal(true),
             input_mode: build.signal(if touch { InputMode::Touch } else { InputMode::Pointer }),
-            back_progress: build.signal(None),
             ..self
         };
         let mut env = signals.read_only();
@@ -221,7 +217,6 @@ impl EnvSignals {
     pub(crate) fn update_viewport(self, write: &mut WriteCx<'_>, viewport: &SurfaceViewport, theme: &Theme) {
         write.set_if_changed(self.size_class, horizontal_class(viewport, theme));
         write.set_if_changed(self.vertical_size_class, vertical_class(viewport));
-        write.set_if_changed(self.display_fold, viewport.fold);
     }
 
     pub(crate) fn update_theme(self, write: &mut WriteCx<'_>, theme: &Theme) {

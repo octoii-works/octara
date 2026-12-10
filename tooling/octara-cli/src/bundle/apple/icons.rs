@@ -1,45 +1,27 @@
-use super::{Context, Platform, copy_file, invalid, ios_devices, path_error, require_artifact, tool};
+use super::{Context, copy_file, invalid, path_error, require_artifact, tool};
 use plist::{Dictionary, Value};
 use serde_json::{Value as Json, json};
 use std::{fs, path::Path, process::Command};
 
-pub(super) fn compile(
-    cx: &Context<'_>,
-    source: &Path,
-    resources: &Path,
-    platform: Platform,
-    minimum: &str,
-    info: &mut Dictionary,
-) -> Result<(), String> {
+pub(super) fn compile(cx: &Context<'_>, source: &Path, resources: &Path, minimum: &str, info: &mut Dictionary) -> Result<(), String> {
     let catalog = cx.work.join("Assets.xcassets");
     let icons = catalog.join("AppIcon.appiconset");
     let compiled = cx.work.join("compiled-icons");
     let partial = cx.work.join("app-icon.plist");
     fs::create_dir_all(&icons).map_err(|error| path_error(&icons, error))?;
     fs::create_dir(&compiled).map_err(|error| path_error(&compiled, error))?;
-    let (images, devices) = if platform == Platform::Macos {
-        (mac_icons(source, &icons)?, vec!["mac"])
-    } else {
-        let filename = "AppIcon.png";
-        resize(source, &icons.join(filename), 1024)?;
-        (vec![json!({"filename": filename, "idiom": "universal", "platform": "ios", "size": "1024x1024"})], ios_devices(info)?)
-    };
+    let images = mac_icons(source, &icons)?;
     let contents = icons.join("Contents.json");
     fs::write(&contents, json!({"images": images, "info": {"author": "xcode", "version": 1}}).to_string())
         .map_err(|error| path_error(&contents, error))?;
 
     let mut actool = Command::new("xcrun");
-    actool.args(["--sdk", platform.sdk(), "actool", "--output-format", "human-readable-text"]);
-    actool.args(["--platform", platform.sdk(), "--minimum-deployment-target", minimum, "--app-icon", "AppIcon"]);
-    for device in devices {
-        actool.args(["--target-device", device]);
-    }
+    actool.args(["--sdk", "macosx", "actool", "--output-format", "human-readable-text"]);
+    actool.args(["--platform", "macosx", "--minimum-deployment-target", minimum, "--app-icon", "AppIcon", "--target-device", "mac"]);
     actool.arg("--output-partial-info-plist").arg(&partial).arg("--compile").arg(&compiled).arg(&catalog);
     tool(&mut actool, "install Xcode with the requested Apple SDK")?;
     require_artifact(&compiled.join("Assets.car"))?;
-    if platform == Platform::Macos {
-        require_artifact(&compiled.join("AppIcon.icns"))?;
-    }
+    require_artifact(&compiled.join("AppIcon.icns"))?;
 
     let metadata = Value::from_file(&partial)
         .map_err(|error| path_error(&partial, error))?

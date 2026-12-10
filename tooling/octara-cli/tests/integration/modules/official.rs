@@ -3,7 +3,7 @@ use serde_json::json;
 use std::{fmt::Write as _, fs, path::Path};
 
 #[test]
-fn merges_all_official_modules_and_configured_apple_entitlements() {
+fn merges_all_official_modules_and_configured_macos_entitlements() {
     let w = Workspace::new();
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let facade = repo.join("ui/octara");
@@ -37,27 +37,18 @@ fn merges_all_official_modules_and_configured_apple_entitlements() {
     let required = r#"
 [modules."octara.audio"]
 microphone_usage_description = "Record an audio clip."
-[modules."octara.biometrics"]
-face_id_usage_description = "Confirm your identity."
 [modules."octara.camera"]
 camera_usage_description = "Capture a photo."
 [modules."octara.location"]
 location_usage_description = "Show nearby places."
-[modules."octara.picker"]
-photo_library_usage_description = "Select a photo for the application."
 "#;
     fs::write(&config, required).unwrap();
     let defaults = w.merge(&app, "official", &[]);
-    assert_eq!(
-        plist(&defaults, "ios/Info.plist")["NSPhotoLibraryUsageDescription"].as_string(),
-        Some("Select a photo for the application.")
-    );
-    let ios_info = plist(&defaults, "ios/Info.plist");
-    assert_eq!(ios_info["NSMicrophoneUsageDescription"].as_string(), Some("Record an audio clip."));
-    assert_eq!(ios_info["NSFaceIDUsageDescription"].as_string(), Some("Confirm your identity."));
-    assert_eq!(ios_info["NSCameraUsageDescription"].as_string(), Some("Capture a photo."));
-    assert_eq!(ios_info["NSLocationWhenInUseUsageDescription"].as_string(), Some("Show nearby places."));
-    assert!(plist(&defaults, "ios/Module.entitlements").is_empty());
+    let macos_info = plist(&defaults, "macos/Info.plist");
+    assert_eq!(macos_info["NSMicrophoneUsageDescription"].as_string(), Some("Record an audio clip."));
+    assert_eq!(macos_info["NSCameraUsageDescription"].as_string(), Some("Capture a photo."));
+    assert_eq!(macos_info["NSLocationUsageDescription"].as_string(), Some("Show nearby places."));
+    assert_eq!(macos_info["NSLocationWhenInUseUsageDescription"].as_string(), Some("Show nearby places."));
     let default_macos = plist(&defaults, "macos/Module.entitlements");
     assert_eq!(
         default_macos,
@@ -72,8 +63,6 @@ photo_library_usage_description = "Select a photo for the application."
     assert_eq!(
         read_json(&defaults, "apple-frameworks.json"),
         json!({
-            "ios": ["AVFAudio", "AVFoundation", "CoreLocation", "CoreMedia", "CoreVideo", "Foundation", "LocalAuthentication",
-                "Network", "PhotosUI", "QuartzCore", "Security", "UIKit", "UniformTypeIdentifiers", "UserNotifications", "WebKit"],
             "macos": ["AVFAudio", "AVFoundation", "AppKit", "AudioToolbox", "Carbon", "CoreAudio", "CoreLocation", "CoreMedia",
                 "CoreVideo", "Foundation", "LocalAuthentication", "Network", "QuartzCore", "Security", "ServiceManagement", "UniformTypeIdentifiers",
                 "UserNotifications", "WebKit"],
@@ -88,11 +77,9 @@ aps_environment = "development"
 "#;
     fs::write(&config, format!("{required}{optional}")).unwrap();
     let configured = w.merge(&app, "official-configured", &["--locked"]);
-    for (platform, push_key) in [("ios", "aps-environment"), ("macos", "com.apple.developer.aps-environment")] {
-        let entitlements = plist(&configured, &format!("{platform}/Module.entitlements"));
-        assert_eq!(entitlements["keychain-access-groups"], plist::Value::Array(vec!["$(AppIdentifierPrefix)com.example.app".into()]));
-        assert_eq!(entitlements[push_key].as_string(), Some("development"));
-    }
+    let entitlements = plist(&configured, "macos/Module.entitlements");
+    assert_eq!(entitlements["keychain-access-groups"], plist::Value::Array(vec!["$(AppIdentifierPrefix)com.example.app".into()]));
+    assert_eq!(entitlements["com.apple.developer.aps-environment"].as_string(), Some("development"));
     assert_eq!(read_json(&configured, "apple-frameworks.json"), read_json(&defaults, "apple-frameworks.json"));
     assert_eq!(
         read_json(&configured, "linux/xdg-portals.json"),

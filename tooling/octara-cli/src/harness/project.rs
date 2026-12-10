@@ -153,13 +153,6 @@ impl Project {
         self.targets("bin").any(|target| target["name"] == name)
     }
 
-    pub(super) fn has_cdylib(&self, name: &str) -> bool {
-        self.targets("cdylib").any(|target| target["name"] == name)
-            || self.targets("lib").any(|target| {
-                target["name"] == name && target["crate_types"].as_array().is_some_and(|types| types.iter().any(|ty| ty == "cdylib"))
-            })
-    }
-
     fn targets<'a>(&'a self, kind: &'a str) -> impl Iterator<Item = &'a Value> {
         self.metadata["targets"]
             .as_array()
@@ -227,13 +220,13 @@ mod tests {
             "workspace_root": "/tmp/ws",
             "target_directory": "/tmp/ws/target",
             "packages": [{
-                "name": "octoii-ios",
+                "name": "example-desktop",
                 "version": "0.1.0",
-                "id": "path+file:///tmp/ws/octoii-ios#0.1.0",
-                "manifest_path": "/tmp/ws/octoii-ios/Cargo.toml",
-                "metadata": { "octara": { "entry": "octoii_ios::startup" } },
+                "id": "path+file:///tmp/ws/example-desktop#0.1.0",
+                "manifest_path": "/tmp/ws/example-desktop/Cargo.toml",
+                "metadata": { "octara": { "entry": "example_desktop::startup" } },
                 "targets": [{
-                    "name": "octoii-ios",
+                    "name": "example-desktop",
                     "kind": ["staticlib", "rlib"],
                     "crate_types": ["staticlib", "rlib"]
                 }],
@@ -244,11 +237,11 @@ mod tests {
                 }]
             }]
         });
-        let target = find_using(None, Some("octoii-ios"), |_| {
+        let target = find_using(None, Some("example-desktop"), |_| {
             Ok(Output { status: ExitStatus::default(), stdout: metadata.to_string().into_bytes(), stderr: Vec::new() })
         })
         .expect("rlib + staticlib target should be recognized as a library");
-        assert_eq!(target.lib, "octoii_ios");
-        assert_eq!(target.entry, "octoii_ios::startup");
+        assert_eq!(target.lib, "example_desktop");
+        assert_eq!(target.entry, "example_desktop::startup");
     }
 }

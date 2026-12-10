@@ -2,19 +2,13 @@
 
 use super::apply_occlusion_mask;
 use objc2::rc::Retained;
-#[cfg(target_os = "macos")]
 use objc2_app_kit::NSView as PlatformView;
 use objc2_quartz_core::CALayer;
-#[cfg(target_os = "ios")]
-use objc2_ui_kit::UIView as PlatformView;
 use octara_core::model::scene::geometry::Rect;
 use octara_core::model::scene::identity::NativeId;
 use octara_core::model::surface::native::{NativePlacement, NativeSlot};
 use std::collections::BTreeMap;
 
-#[cfg(target_os = "ios")]
-use crate::os::ios::overlay_view::Overlay;
-#[cfg(target_os = "macos")]
 use crate::os::macos::overlay_view::Overlay;
 
 const POOL_LIMIT: usize = 8;
@@ -109,24 +103,12 @@ impl OverlaySlots {
     }
 }
 
-#[cfg(target_os = "macos")]
 fn layer(view: &PlatformView) -> Option<Retained<CALayer>> {
     view.layer()
 }
 
-#[cfg(target_os = "ios")]
-fn layer(view: &PlatformView) -> Option<Retained<CALayer>> {
-    Some(view.layer())
-}
-
-#[cfg(target_os = "macos")]
 fn flipped(view: &PlatformView) -> bool {
     view.isFlipped()
-}
-
-#[cfg(target_os = "ios")]
-fn flipped(_: &PlatformView) -> bool {
-    true
 }
 
 fn set_hidden(view: &PlatformView, hidden: bool) {

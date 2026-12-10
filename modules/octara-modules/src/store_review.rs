@@ -29,38 +29,26 @@ impl OctaraModule for Review {
     }
 }
 
-#[cfg(not(all(feature = "platform", any(target_os = "ios", target_os = "macos"))))]
+#[cfg(not(all(feature = "platform", target_os = "macos")))]
 fn request_review(_: &ModuleCallCx<'_>) -> Result<(), ModuleError> {
     Err(ModuleError::Unavailable)
 }
 
-#[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 #[link(name = "StoreKit", kind = "framework")]
 unsafe extern "C" {}
 
-#[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 fn request_review(cx: &ModuleCallCx<'_>) -> Result<(), ModuleError> {
     use objc2::{MainThreadMarker, msg_send, runtime::AnyClass};
     use octara::module::RawNativeSurface;
 
     let _mtm = MainThreadMarker::new().ok_or(ModuleError::Unavailable)?;
+    let Some(RawNativeSurface::AppKit { .. }) = cx.surface().and_then(|surface| surface.raw_native()) else {
+        return Err(ModuleError::Unavailable);
+    };
     let class = AnyClass::get(c"SKStoreReviewController").ok_or(ModuleError::Unavailable)?;
-    match cx.surface().and_then(|surface| surface.raw_native()) {
-        #[cfg(target_os = "macos")]
-        Some(RawNativeSurface::AppKit { .. }) => {
-            // SAFETY: Request the public StoreKit prompt on the AppKit thread.
-            let _: () = unsafe { msg_send![class, requestReview] };
-        }
-        #[cfg(target_os = "ios")]
-        Some(RawNativeSurface::UiKit { ui_view_controller, .. }) => {
-            // SAFETY: This live UIKit controller is borrowed for the call.
-            let controller: &objc2_ui_kit::UIViewController = unsafe { ui_view_controller.cast().as_ref() };
-            let scene =
-                controller.view().and_then(|view| view.window()).and_then(|window| window.windowScene()).ok_or(ModuleError::Unavailable)?;
-            // SAFETY: StoreKit expects the attached UIWindowScene on the main thread.
-            let _: () = unsafe { msg_send![class, requestReviewInScene: &*scene] };
-        }
-        _ => return Err(ModuleError::Unavailable),
-    }
+    // SAFETY: Request the public StoreKit prompt on the AppKit thread.
+    let _: () = unsafe { msg_send![class, requestReview] };
     Ok(())
 }

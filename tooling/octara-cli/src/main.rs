@@ -52,7 +52,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Check runtime diagnostics and settlement at light and dark, phone and desktop sizes.
+    /// Check runtime diagnostics and settlement at compact and standard window sizes in light and dark themes.
     /// Exit 0 when clean, 1 with findings, or 2 when the app fails to build or run.
     ///
     /// The app names its startup function under `[package.metadata.octara]` in Cargo.toml
@@ -114,10 +114,7 @@ enum Command {
     Capture(capture::CaptureArgs),
     /// Drive the app with octara.inspect/1 requests, one per JSON line.
     /// Scripts stop at the first unsuccessful receipt. Stdin receives a reply after each request.
-    #[command(args_conflicts_with_subcommands = true)]
     Run {
-        #[command(subcommand)]
-        target: Option<RunTarget>,
         #[command(flatten)]
         app: AppArgs,
         #[command(flatten)]
@@ -157,11 +154,8 @@ enum Command {
         #[arg(long)]
         locked: bool,
         /// Build for WebAssembly and serve the app locally.
-        #[arg(long, conflicts_with = "ios")]
-        web: bool,
-        /// Build and run on the booted iOS Simulator.
         #[arg(long)]
-        ios: bool,
+        web: bool,
     },
     /// Build a platform application and package its metadata and assets.
     Bundle {
@@ -202,25 +196,6 @@ enum Command {
     ExportApi { path: PathBuf },
 }
 
-#[derive(Subcommand)]
-enum RunTarget {
-    /// Build and install the app on an iOS Simulator or registered device.
-    Ios {
-        #[command(flatten)]
-        app: AppArgs,
-        #[arg(long)]
-        locked: bool,
-        #[arg(long, value_name = "DIR")]
-        out_dir: Option<PathBuf>,
-        /// Select a physical iOS device by name or identifier.
-        #[arg(long)]
-        device: Option<String>,
-        /// Deploy to the Simulator.
-        #[arg(long, conflicts_with = "device")]
-        simulator: bool,
-    },
-}
-
 /// Which Cargo application package to build.
 #[derive(clap::Args)]
 struct AppArgs {
@@ -234,7 +209,7 @@ struct AppArgs {
 
 #[derive(clap::Args)]
 struct WindowArgs {
-    /// Window size in logical pixels, e.g. `390x844`.
+    /// Window size in logical pixels, e.g. `800x600`.
     #[arg(long)]
     size: Option<String>,
     /// `light` or `dark`.
@@ -308,19 +283,16 @@ fn main() -> ExitCode {
             result(audit::run(&mut out, &app, &window, connect.as_deref(), window_id, json))
         }
         Command::Capture(arguments) => result(arguments.run(&mut out)),
-        Command::Run { target: Some(RunTarget::Ios { app, locked, out_dir, device, simulator }), .. } => result(
-            bundle::apple::run_ios(&app, out_dir.as_deref(), locked, device.as_deref(), simulator, &mut out).map(|()| ExitCode::SUCCESS),
-        ),
-        Command::Run { target: None, app, window, connect, require_build, script, json } => {
+        Command::Run { app, window, connect, require_build, script, json } => {
             result(session::run(&mut out, &app, &window, connect.as_deref(), require_build.as_deref(), script.as_deref(), json))
         }
         Command::Launch { app, socket, receipt, locked } => result(launch::launch(&app, &socket, &receipt, locked)),
-        Command::Dev { app, locked, web, ios } => {
+        Command::Dev { app, locked, web } => {
             #[cfg(any(target_os = "macos", target_os = "linux"))]
-            let run = dev::run(&app, locked, web, ios);
+            let run = dev::run(&app, locked, web);
             #[cfg(not(any(target_os = "macos", target_os = "linux")))]
             let run = {
-                let _ = (app, locked, web, ios);
+                let _ = (app, locked, web);
                 Err("dev requires macOS or Linux".into())
             };
             result(run)

@@ -173,11 +173,8 @@ impl Dialog {
             }
             let viewport = build.viewport();
             let env = build.env();
-            let bottom = build.memo(move |read| {
-                cfg!(any(target_os = "ios", target_os = "android"))
-                    || read.get(env.input_mode) == InputMode::Touch
-                    || read.get(env.size_class) == SizeClass::Compact
-            });
+            let bottom =
+                build.memo(move |read| read.get(env.input_mode) == InputMode::Touch || read.get(env.size_class) == SizeClass::Compact);
             let layout = PanelLayout::Adaptive(bottom);
             let geometry = build.signal(None::<LayoutBox>);
             let travel = build.memo(move |read| {

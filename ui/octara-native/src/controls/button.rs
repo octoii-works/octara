@@ -2,7 +2,6 @@ use std::rc::Rc;
 
 use crate::painted::actions::focus_outline;
 use octara::{
-    model::surface::host::capabilities::HostSurfaceKind,
     module::NativeControlCommon,
     native_controls::{NativeButtonSpec, NativeControlEvent},
     prelude::*,
@@ -92,7 +91,6 @@ impl Button {
         let projection = Projection::new::<NativeButtonSpec>(build);
         let fields = fields.mount(build);
         let disabled = fields.disabled;
-        let capabilities = build.env().host_capabilities;
         let spec = Rc::new(spec);
         let menu = spec.menu.as_ref().map(|menu| {
             let menu = menu.clone();
@@ -146,13 +144,6 @@ impl Button {
                             }
                         },
                     )
-                    .style_with(move |read, style| {
-                        if read.get(capabilities).surface == HostSurfaceKind::Ios {
-                            style.width(Length::Auto).min_width(width)
-                        } else {
-                            style
-                        }
-                    })
                     .into_view()
             }
         });

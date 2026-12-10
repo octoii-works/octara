@@ -30,17 +30,8 @@ fn initial_presentation_resolves_custom_tokens_during_mount() {
 fn reactive_and_imperative_presentation_share_the_published_frame() {
     let mut driver = HeadlessDriver::new(SceneProjectorConfig { supports_surface_materials: true, ..Default::default() });
     let app = driver.app_mut();
-    let (title, dark, vibrant, status_bar, level) = app
-        .build(|build| {
-            (
-                build.signal("Initial"),
-                build.signal(false),
-                build.signal(false),
-                build.signal(StatusBarStyle::Auto),
-                build.signal(WindowLevel::Normal),
-            )
-        })
-        .unwrap();
+    let (title, dark, vibrant, level) =
+        app.build(|build| (build.signal("Initial"), build.signal(false), build.signal(false), build.signal(WindowLevel::Normal))).unwrap();
     let material = WindowMaterial::Platform(SurfaceMaterial::Sidebar);
     let window = AppDefinition::new()
         .surface(
@@ -50,7 +41,6 @@ fn reactive_and_imperative_presentation_share_the_published_frame() {
                     if read.get(dark) { Theme::system(octara::ColorScheme::Dark) } else { Theme::system(octara::ColorScheme::Light) }
                 })
                 .material_with(move |read| if read.get(vibrant) { material } else { WindowMaterial::Opaque })
-                .status_bar_with(move |read| read.get(status_bar))
                 .level_with(move |read| read.get(level)),
         )
         .launch(app, None)
@@ -75,7 +65,7 @@ fn reactive_and_imperative_presentation_share_the_published_frame() {
     assert!(matches!(app.runtime_mut().take_host_commands().as_slice(), [
         HostCommand::OpenSurface(opened),
         HostCommand::UpdateSurfaceChrome(SurfaceChromeUpdate::Presentation {
-            window: updated, title, color_scheme: ColorScheme::Light, material: WindowMaterial::Opaque, status_bar: StatusBarStyle::Auto, level: WindowLevel::Normal,
+            window: updated, title, color_scheme: ColorScheme::Light, material: WindowMaterial::Opaque, level: WindowLevel::Normal,
         }),
     ] if *opened == window && *updated == window && title.as_ref() == "Initial"));
 
@@ -84,13 +74,12 @@ fn reactive_and_imperative_presentation_share_the_published_frame() {
         write.set(title, "Reactive");
         write.set(dark, true);
         write.set(vibrant, true);
-        write.set(status_bar, StatusBarStyle::Hidden);
         write.set(level, WindowLevel::Floating);
     })
     .unwrap();
     assert!(matches!(app.runtime_mut().take_host_commands().as_slice(), [
         HostCommand::UpdateSurfaceChrome(SurfaceChromeUpdate::Presentation {
-            window: updated, title, color_scheme: ColorScheme::Dark, material: updated_material, status_bar: StatusBarStyle::Hidden, level: WindowLevel::Floating,
+            window: updated, title, color_scheme: ColorScheme::Dark, material: updated_material, level: WindowLevel::Floating,
         }),
     ] if *updated == window && title.as_ref() == "Reactive" && *updated_material == material));
     let current = app.runtime().surface(window).unwrap();
@@ -113,7 +102,7 @@ fn reactive_and_imperative_presentation_share_the_published_frame() {
     assert_eq!(background(app), octara_render::frame::pack_color(custom_color));
     assert!(matches!(app.runtime_mut().take_host_commands().as_slice(), [
         HostCommand::UpdateSurfaceChrome(SurfaceChromeUpdate::Presentation {
-            window: updated, title, color_scheme: ColorScheme::Dark, material: WindowMaterial::Opaque, status_bar: StatusBarStyle::Hidden, level: WindowLevel::AlwaysOnTop,
+            window: updated, title, color_scheme: ColorScheme::Dark, material: WindowMaterial::Opaque, level: WindowLevel::AlwaysOnTop,
         }),
     ] if *updated == window && title.as_ref() == "Final"));
 
@@ -122,14 +111,6 @@ fn reactive_and_imperative_presentation_share_the_published_frame() {
         write.set_window_title("Final");
     })
     .unwrap();
-    assert!(app.runtime_mut().take_host_commands().is_empty());
-
-    app.update_surface(window, |write| write.set_window_status_bar(StatusBarStyle::Light)).unwrap();
-    assert_eq!(app.surface(window).unwrap().presentation().status_bar, StatusBarStyle::Light);
-    assert!(matches!(app.runtime_mut().take_host_commands().as_slice(), [
-        HostCommand::UpdateSurfaceChrome(SurfaceChromeUpdate::Presentation { window: updated, status_bar: StatusBarStyle::Light, .. }),
-    ] if *updated == window));
-    app.update_surface(window, |write| write.set_window_status_bar(StatusBarStyle::Light)).unwrap();
     assert!(app.runtime_mut().take_host_commands().is_empty());
 }
 

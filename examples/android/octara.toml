@@ -1,6 +1,0 @@
-[application]
-id = "dev.octara.example"
-name = "Octara Android"
-
-[android]
-library = "octara_app"

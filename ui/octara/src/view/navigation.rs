@@ -1,7 +1,6 @@
 //! Retained or fresh page scopes for application navigation.
 
 use octara_core::model::scene::style::Display;
-use octara_core::model::surface::host::capabilities::HostSurfaceKind;
 use octara_core::runtime::{BuildCx, HandlerOutcome, Navigator, ScopeId};
 use octara_core::tree::Retirement;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -55,28 +54,15 @@ pub fn route_stack<R: Clone + 'static, V: IntoView + 'static>(
                     let id = *id;
                     mounted.entry(id).or_insert_with(|| {
                         cx.with_named_scope(&format!("route:{id}"), |cx| {
-                            let (view, back, env) = cx.build(|b| {
+                            let (view, back) = cx.build(|b| {
                                 let (route, back) = nav.page(b, id).expect("route entry in history");
                                 nav.provide_page(b, id);
-                                (page(b, &route), back, b.env())
+                                (page(b, &route), back)
                             });
                             let mut container = vstack().child(view);
                             if mode == RouteMount::KeepAlive {
                                 container = container.style_with(move |r, style| {
                                     style.display(if nav.active_page(r) == id { Display::Flex } else { Display::None })
-                                });
-                            }
-                            if back {
-                                container = container.style_with(move |read, style| {
-                                    let progress = if read.get(env.host_capabilities).surface == HostSurfaceKind::Android
-                                        && !read.get(env.reduce_motion)
-                                        && nav.active_page(read) == id
-                                    {
-                                        read.get(env.back_progress).unwrap_or(0.0)
-                                    } else {
-                                        0.0
-                                    };
-                                    style.scale(1.0 - 0.045 * progress)
                                 });
                             }
                             let node = build_el(cx, container, target.component, None, None);

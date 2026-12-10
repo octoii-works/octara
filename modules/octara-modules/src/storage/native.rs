@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 
 use super::{KvClear, KvDelete, KvGet, KvKeys, KvSet, ModuleError, ResolveDir, Result, StorageDir};
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 #[path = "native/apple.rs"]
 mod paths;
 #[cfg(target_os = "linux")]
@@ -19,8 +19,6 @@ mod paths;
 
 #[cfg(target_os = "macos")]
 pub(super) const HOST: HostSurfaceKind = HostSurfaceKind::MacOs;
-#[cfg(target_os = "ios")]
-pub(super) const HOST: HostSurfaceKind = HostSurfaceKind::Ios;
 #[cfg(target_os = "linux")]
 pub(super) const HOST: HostSurfaceKind = HostSurfaceKind::Linux;
 

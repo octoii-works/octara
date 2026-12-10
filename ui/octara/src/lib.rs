@@ -11,7 +11,7 @@ pub mod component_search {
 pub mod declarative;
 #[doc(hidden)]
 pub mod native_controls;
-#[cfg(any(feature = "preset-mobile", feature = "preset-web-lite", feature = "preset-tui", feature = "preset-dst"))]
+#[cfg(any(feature = "preset-web-lite", feature = "preset-tui", feature = "preset-dst"))]
 pub mod preset;
 mod router;
 pub mod module {
@@ -41,7 +41,7 @@ pub use octara_core::model::inspect::capture::{CaptureSource, FrameReceipt, Pain
 pub use octara_core::model::inspect::memory::{CacheBudget, CachePriority, CacheTrim, ManagedCache, MemoryPressure};
 pub use octara_core::model::inspect::privacy::{Redacted, SensitiveCx};
 pub use octara_core::model::interaction::input::{
-    BackPhase, ContactTarget, EditorEvent, GestureEvent, GesturePhase, InteractionEvent, PointerId, PointerKind, WheelPhase,
+    ContactTarget, EditorEvent, GestureEvent, GesturePhase, InteractionEvent, PointerId, PointerKind, WheelPhase,
 };
 pub use octara_core::model::scene::identity::{EditorSessionId, TargetGuard};
 pub use octara_core::model::scene::text::{AtomicRange, CommitKind, TextEdit};

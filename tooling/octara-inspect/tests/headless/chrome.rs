@@ -23,18 +23,6 @@ fn window_chrome_changes_and_actions_stay_in_their_window() {
     driver.take_host_commands();
     let chrome = SurfaceChrome {
         toolbar: Some(WindowToolbar::new([ToolbarItem::Search { id: "find".into(), placeholder: "Find".into(), text: String::new() }])),
-        nav_bar: Some(NavigationBar { title: "Inbox".into(), ..Default::default() }),
-        tab_bar: Some(TabBar {
-            items: vec![TabBarItem {
-                id: "inbox".into(),
-                label: "Inbox".into(),
-                icon: None,
-                selected_icon: None,
-                badge: None,
-                enabled: true,
-            }],
-            selected: Some("inbox".into()),
-        }),
         represented_url: Some("file:///tmp/example.txt".into()),
         document_edited: true,
         ..Default::default()
@@ -49,9 +37,7 @@ fn window_chrome_changes_and_actions_stay_in_their_window() {
     driver.dispatch(other, Input::Host(HostReply::ChromeAction { window, action: action.clone() })).unwrap();
     assert!(observed.borrow().is_empty());
     driver.dispatch(window, Input::Host(HostReply::ChromeAction { window, action: action.clone() })).unwrap();
-    let tab_selected = ChromeAction::TabSelected { id: "inbox".into() };
-    driver.dispatch(window, Input::Host(HostReply::ChromeAction { window, action: tab_selected.clone() })).unwrap();
-    assert_eq!(*observed.borrow(), [action, tab_selected]);
+    assert_eq!(*observed.borrow(), [action]);
 }
 
 #[test]

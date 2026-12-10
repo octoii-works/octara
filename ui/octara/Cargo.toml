@@ -14,7 +14,6 @@ publish = true
 [features]
 default = ["browser-platform"]
 browser-platform = ["octara-core/browser-platform"]
-preset-mobile = []
 preset-web-lite = ["browser-platform"]
 preset-tui = []
 preset-dst = []

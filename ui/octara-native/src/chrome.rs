@@ -1,7 +1,7 @@
 //! Layout and background helpers for platform window chrome.
 
 mod accessory;
-pub use accessory::{Accessory, tab_accessory, titlebar_accessory};
+pub use accessory::{Accessory, titlebar_accessory};
 
 use octara::model::scene::style::Display;
 use octara::prelude::*;
@@ -34,14 +34,4 @@ pub fn tracking_separator(
     read: &mut ReadCx<'_>,
 ) -> Option<ToolbarItem> {
     state.horizontal_divider_center(read).map(|position| ToolbarItem::TrackingSeparator { id: id.into(), position })
-}
-
-/// Declares the title and actions in a window's native navigation bar.
-pub fn navigation_bar(title: impl Into<String>) -> NavigationBar {
-    NavigationBar { title: title.into(), ..Default::default() }
-}
-
-/// Declares the native tab items and the application-selected tab.
-pub fn tab_bar(items: impl IntoIterator<Item = TabBarItem>, selected: Option<String>) -> TabBar {
-    TabBar { items: items.into_iter().collect(), selected }
 }

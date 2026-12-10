@@ -5,7 +5,6 @@ use serde::Deserialize;
 use serde_json::json;
 use std::{collections::BTreeSet, fs, path::Path, process::Command};
 
-const WEB_TARGET: &str = "wasm32-unknown-unknown";
 const BINDGEN_HINT: &str = "Install wasm-bindgen-cli at the version used by the application's resolved wasm-bindgen crate.";
 const OPT_HINT: &str = "Install Binaryen (wasm-opt) with support for the application's WebAssembly features.";
 const FONT_HINT: &str = "Install fontTools (pyftsubset), with Brotli support for WOFF2 fonts.";
@@ -35,7 +34,7 @@ pub(super) fn package(cx: &Context<'_>) -> Result<(), String> {
     required_header(&mut headers, "cross-origin-embedder-policy", "require-corp", &["require-corp", "credentialless"])?;
     tool(Command::new("wasm-bindgen").arg("--version"), BINDGEN_HINT)?;
     config.assets(cx)?;
-    let artifact = cx.build(WEB_TARGET, None, [], &cx.work.join("runner.wasm"))?;
+    let artifact = cx.build(None, [], &cx.work.join("runner.wasm"))?;
     tool(
         Command::new("wasm-bindgen")
             .args(["--target", "web", "--no-typescript", "--out-name", "app", "--out-dir"])

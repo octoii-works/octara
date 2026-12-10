@@ -1,6 +1,6 @@
 //! Vulkan 1.3 rendering for native surfaces and persistent offscreen targets.
 
-#![cfg(any(target_os = "linux", target_os = "windows", target_os = "android"))]
+#![cfg(any(target_os = "linux", target_os = "windows"))]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 mod capabilities;

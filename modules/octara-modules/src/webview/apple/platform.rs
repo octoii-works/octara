@@ -1,7 +1,9 @@
 use super::{WKWebView, Web};
 use crate::webview::{KIND, ViewCommand, WebViewProps};
 use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
 use objc2::{ClassType, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2_app_kit::{NSApplication, NSEventType, NSView, NSWindowOrderingMode};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 use octara::Rect;
 use octara::module::{
@@ -11,19 +13,7 @@ use octara::module::{
 
 #[path = "corners.rs"]
 mod corners;
-#[cfg(target_os = "macos")]
-use objc2::runtime::AnyObject;
-#[cfg(target_os = "macos")]
-use objc2_app_kit::{NSApplication, NSEventType, NSView, NSWindowOrderingMode};
-#[cfg(target_os = "ios")]
-use objc2_ui_kit::{UIEvent, UIView};
 
-#[cfg(target_os = "macos")]
-type PlatformView = NSView;
-#[cfg(target_os = "ios")]
-type PlatformView = UIView;
-
-#[cfg(target_os = "macos")]
 define_class!(
     // SAFETY: AppKit permits subclassing NSView on the main thread.
     #[unsafe(super(NSView))]
@@ -50,25 +40,6 @@ define_class!(
     }
 );
 
-#[cfg(target_os = "ios")]
-define_class!(
-    // SAFETY: UIKit permits subclassing UIView on the main thread.
-    #[unsafe(super(UIView))]
-    #[thread_kind = MainThreadOnly]
-    #[name = "OctaraModuleUIKitWebViewClip"]
-    struct Clip;
-
-    impl Clip {
-        #[unsafe(method_id(hitTest:withEvent:))]
-        fn hit_test(&self, point: NSPoint, event: Option<&UIEvent>) -> Option<Retained<UIView>> {
-            // SAFETY: Forward UIKit's hit test to UIView and pass hits outside the web view through.
-            let hit: Option<Retained<UIView>> = unsafe { msg_send![super(self), hitTest: point, withEvent: event] };
-            hit.filter(|view| !std::ptr::eq(&**view, self.as_super()))
-        }
-    }
-);
-
-#[cfg(target_os = "macos")]
 impl Clip {
     fn new(mtm: MainThreadMarker, parent: &NSView, web: &WKWebView) -> Retained<Self> {
         let allocated = Self::alloc(mtm).set_ivars(());
@@ -119,33 +90,6 @@ impl Clip {
     }
 }
 
-#[cfg(target_os = "ios")]
-impl Clip {
-    fn new(mtm: MainThreadMarker, parent: &UIView, web: &WKWebView) -> Retained<Self> {
-        let allocated = Self::alloc(mtm).set_ivars(());
-        // SAFETY: UIKit is initialized and this is its main thread.
-        let clip: Retained<Self> = unsafe { msg_send![super(allocated), initWithFrame: NSRect::ZERO] };
-        clip.setClipsToBounds(true);
-        clip.setHidden(true);
-        clip.layer().setZPosition(0.0);
-        web.setClipsToBounds(true);
-        clip.addSubview(web);
-        parent.addSubview(&clip);
-        clip
-    }
-
-    fn place_view(&self, web: &WKWebView, placement: &NativePlacement) {
-        let clip = placement.clip;
-        let r = placement.rect;
-        self.setFrame(rect(clip));
-        self.layer().setCornerRadius(f64::from(placement.clip_radius));
-        web.setFrame(rect(Rect::new(r.x - clip.x, r.y - clip.y, r.w, r.h)));
-        corners::apply(&web.layer(), placement.radius, true);
-        self.setAlpha(f64::from(placement.opacity));
-        self.setHidden(!placement.visible);
-    }
-}
-
 fn rect(r: Rect) -> NSRect {
     NSRect::new(NSPoint::new(f64::from(r.x), f64::from(r.y)), NSSize::new(f64::from(r.w.max(0.0)), f64::from(r.h.max(0.0))))
 }
@@ -161,7 +105,7 @@ impl TypedNativeView for Instance {
     type Command = ViewCommand;
 
     fn supports_slot(surface: HostSurfaceKind, _: NativeSlot) -> bool {
-        (cfg!(target_os = "macos") && surface == HostSurfaceKind::MacOs) || (cfg!(target_os = "ios") && surface == HostSurfaceKind::Ios)
+        surface == HostSurfaceKind::MacOs
     }
 
     fn create(
@@ -174,17 +118,12 @@ impl TypedNativeView for Instance {
         emitter: NativeViewEmitter,
     ) -> Result<Self, ModuleError> {
         let mtm = MainThreadMarker::new().ok_or(ModuleError::Unavailable)?;
-        #[cfg(target_os = "macos")]
         let Some(RawNativeSurface::AppKit { underlay_view, overlay_view, .. }) = surface.raw_native() else {
             return Err(ModuleError::Unavailable);
         };
-        #[cfg(target_os = "ios")]
-        let Some(RawNativeSurface::UiKit { underlay_view, overlay_view, .. }) = surface.raw_native() else {
-            return Err(ModuleError::Unavailable);
-        };
         let parent = if slot == NativeSlot::Overlay { overlay_view } else { underlay_view };
-        // SAFETY: The host vends a live view of the indicated platform for this call, on the main thread.
-        let parent: &PlatformView = unsafe { parent.cast().as_ref() };
+        // SAFETY: The host vends a live NSView on the AppKit thread.
+        let parent: &NSView = unsafe { parent.cast().as_ref() };
         let web = Web::new(mtm, props, emitter);
         let clip = Clip::new(mtm, parent, &web.view);
         Ok(Self { web, clip })

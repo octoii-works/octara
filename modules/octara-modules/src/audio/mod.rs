@@ -16,7 +16,7 @@ use octara::module::{
 use octara::{ReadSignal, Signal};
 
 mod device;
-#[cfg_attr(all(feature = "platform", any(target_os = "macos", target_os = "ios")), path = "apple.rs")]
+#[cfg_attr(all(feature = "platform", target_os = "macos"), path = "apple.rs")]
 #[cfg_attr(all(feature = "platform", target_os = "linux"), path = "linux.rs")]
 #[cfg_attr(all(feature = "platform", target_arch = "wasm32", target_os = "unknown"), path = "web.rs")]
 mod platform;

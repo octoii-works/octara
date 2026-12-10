@@ -40,8 +40,6 @@ pub struct SplitPane {
     primary_style: StylePatch,
     secondary_style: StylePatch,
     divider_style: StylePatch,
-    align_to_fold: bool,
-    follow_fold_orientation: bool,
     adaptive_collapse: Option<AdaptiveCollapse>,
     collapse_buttons: bool,
 }
@@ -57,8 +55,6 @@ pub fn split_pane(state: SplitPaneState) -> SplitPane {
         primary_style: StylePatch::default(),
         secondary_style: StylePatch::default(),
         divider_style: StylePatch::default(),
-        align_to_fold: true,
-        follow_fold_orientation: false,
         adaptive_collapse: None,
         collapse_buttons: false,
     }
@@ -80,18 +76,6 @@ impl SplitPane {
 
     pub fn secondary(mut self, secondary: impl IntoView) -> Self {
         self.secondary = Some(secondary.into_view());
-        self
-    }
-
-    /// Fits side-by-side panes around a vertical fold, or stacked panes around a horizontal one.
-    pub fn align_to_fold(mut self, align: bool) -> Self {
-        self.align_to_fold = align;
-        self
-    }
-
-    /// Also changes the layout axis when an active fold divides the other way.
-    pub fn follow_fold_orientation(mut self, follow: bool) -> Self {
-        self.follow_fold_orientation = follow;
         self
     }
 
@@ -129,18 +113,6 @@ impl SplitPane {
         let compact_pane = self.adaptive_collapse.map(|collapse| {
             build.memo(move |read| {
                 (read.get(env.size_class) == SizeClass::Compact).then(|| state.active_pane(read).unwrap_or_else(|| collapse.initial()))
-            })
-        });
-        let follow_fold_orientation = self.follow_fold_orientation;
-        let bounds = self.align_to_fold.then(|| build.signal(None::<Rect>));
-        let fold_gap = bounds.map(|bounds| {
-            build.memo(move |read| {
-                let fold = read.get(env.display_fold)?;
-                let side_by_side = fold.orientation == Orientation::Vertical;
-                if fold.state == FoldState::Closed || !follow_fold_orientation && side_by_side != horizontal {
-                    return None;
-                }
-                fold_gap(fold.bounds, read.get(bounds)?, state.frame(read)?, side_by_side)
             })
         });
         let locale = KitLocale::get(build);
@@ -197,25 +169,15 @@ impl SplitPane {
                 .child(self.collapse_buttons.then(|| {
                     control(Pane::Secondary, "secondary-toggle", (locale.collapse_secondary, locale.expand_secondary), directions)
                 }));
-        let controls = controls.visible_when(move |read: &mut ReadCx<'_>| {
-            compact_pane.and_then(|active| read.get(active)).is_none() && fold_gap.and_then(|gap| read.get(gap)).is_none()
-        });
+        let controls = controls.visible_when(move |read: &mut ReadCx<'_>| compact_pane.and_then(|active| read.get(active)).is_none());
         let pane_visible = move |read: &mut ReadCx<'_>, pane| {
             compact_pane.and_then(|active| read.get(active)).map_or_else(|| !state.is_collapsed(read, pane), |active| active == pane)
         };
-        let space = hstack().fixed().decorative().style_with(move |read, style| {
-            let Some(gap) = fold_gap.and_then(|gap| read.get(gap)) else { return style.display(Display::None) };
-            let size = gap.size + if pane_visible(read, Pane::Primary) { 0.0 } else { gap.leading };
-            if gap.horizontal { style.width(size) } else { style.height(size) }
-        });
         let primary = hstack().min_width(0).min_height(0).fixed().style_with(move |read, style| {
-            let (horizontal, size) = if let Some(gap) = fold_gap.and_then(|gap| read.get(gap)) {
-                (gap.horizontal, gap.leading)
-            } else if !pane_visible(read, Pane::Secondary) {
+            if !pane_visible(read, Pane::Secondary) {
                 return style.grow(1.0).basis(0.0);
-            } else {
-                (horizontal, state.primary_size(read))
-            };
+            }
+            let size = state.primary_size(read);
             if horizontal { style.width(size) } else { style.height(size) }
         });
         let secondary = hstack().grow(1.0).basis(0.0).min_width(0).min_height(0);
@@ -226,17 +188,7 @@ impl SplitPane {
             .align(octara::Align::Stretch)
             .child(pane(primary.style_patch(&self.primary_style).child(self.primary), Pane::Primary))
             .child(controls)
-            .child(space)
             .child(pane(secondary.style_patch(&self.secondary_style).child(self.secondary), Pane::Secondary));
-        let root = if follow_fold_orientation {
-            root.style_with(move |read, style| {
-                let horizontal = fold_gap.and_then(|gap| read.get(gap)).map_or(horizontal, |gap| gap.horizontal);
-                style.direction(if horizontal { FlexDirection::Row } else { FlexDirection::Column })
-            })
-        } else {
-            root
-        };
-        let root = if let Some(bounds) = bounds { root.observe_layout_bounds(bounds) } else { root };
         let root = match self.id {
             Some(id) => root.test_id(id),
             None => root,
@@ -249,38 +201,6 @@ impl IntoView for SplitPane {
     fn into_view(self) -> View {
         scoped(move |build| self.build(build))
     }
-}
-
-#[derive(Clone, Copy, PartialEq)]
-struct FoldGap {
-    horizontal: bool,
-    leading: f32,
-    size: f32,
-}
-
-fn fold_gap(fold: Rect, bounds: Rect, layout: LayoutBox, horizontal: bool) -> Option<FoldGap> {
-    let (start, end, seam_start, seam_end, overlaps) = if horizontal {
-        (
-            bounds.x + layout.border.left + layout.padding.left,
-            bounds.right() - layout.border.right - layout.padding.right,
-            fold.x,
-            fold.right(),
-            fold.h > 0.0 && fold.y < bounds.bottom() && fold.bottom() > bounds.y,
-        )
-    } else {
-        (
-            bounds.y + layout.border.top + layout.padding.top,
-            bounds.bottom() - layout.border.bottom - layout.padding.bottom,
-            fold.y,
-            fold.bottom(),
-            fold.w > 0.0 && fold.x < bounds.right() && fold.right() > bounds.x,
-        )
-    };
-    (overlaps && seam_start > start && seam_end < end && seam_end >= seam_start).then_some(FoldGap {
-        horizontal,
-        leading: seam_start - start,
-        size: seam_end - seam_start,
-    })
 }
 
 fn test_part(el: El, id: Option<&str>, part: &str) -> El {

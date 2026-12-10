@@ -2,11 +2,11 @@ use std::fs::File;
 use std::io::{self, ErrorKind, Read};
 use std::path::{Path, PathBuf};
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 use super::ModuleCall;
 use super::{Job, ModuleError, PickedFile, Result, too_large};
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub(super) fn read_selected<C: ModuleCall<Output = Vec<PickedFile>>>(paths: Vec<PathBuf>, max_bytes: Option<usize>, job: Job) {
     if max_bytes.is_none() {
         job.finish::<C>(selected(paths, None, &job));

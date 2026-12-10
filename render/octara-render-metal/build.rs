@@ -2,16 +2,12 @@ use std::{env, path::PathBuf, process::Command};
 
 fn main() {
     println!("cargo::rerun-if-changed=src/shaders");
-    for variable in ["DEVELOPER_DIR", "MACOSX_DEPLOYMENT_TARGET", "IPHONEOS_DEPLOYMENT_TARGET"] {
+    for variable in ["DEVELOPER_DIR", "MACOSX_DEPLOYMENT_TARGET"] {
         println!("cargo::rerun-if-env-changed={variable}");
     }
     let target = env::var("TARGET").expect("Cargo provides TARGET");
     let (sdk, deployment_var, required, version_flag) = match target.as_str() {
         "aarch64-apple-darwin" | "x86_64-apple-darwin" => ("macosx", "MACOSX_DEPLOYMENT_TARGET", "15.4", "-mmacosx-version-min"),
-        "aarch64-apple-ios" | "arm64e-apple-ios" => ("iphoneos", "IPHONEOS_DEPLOYMENT_TARGET", "18.4", "-mios-version-min"),
-        "aarch64-apple-ios-sim" | "x86_64-apple-ios" => {
-            ("iphonesimulator", "IPHONEOS_DEPLOYMENT_TARGET", "18.4", "-mios-simulator-version-min")
-        }
         _ => return,
     };
     let headers = PathBuf::from(env::var_os("DEP_OCTARA_FRAME_ABI_ABI_DIR").expect("octara-render generates shader headers"));

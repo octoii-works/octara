@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 
 use octara::module::{CallTicket, ModuleCall, ModuleCallCx, ModuleError, ModuleId, OctaraModule};
 
-#[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 mod apple;
 #[cfg(all(feature = "platform", target_os = "linux"))]
 mod linux;
@@ -161,7 +161,7 @@ impl OctaraModule for MockShare {
 
 #[derive(Default)]
 struct Share {
-    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+    #[cfg(all(feature = "platform", target_os = "macos"))]
     native: apple::Share,
     #[cfg(all(feature = "platform", target_os = "linux"))]
     native: linux::Share,
@@ -172,8 +172,6 @@ impl Share {
         match cx.host_kind() {
             #[cfg(all(feature = "platform", target_os = "macos"))]
             octara::module::HostSurfaceKind::MacOs => self.native.present(ticket, payload, cx),
-            #[cfg(all(feature = "platform", target_os = "ios"))]
-            octara::module::HostSurfaceKind::Ios => self.native.present(ticket, payload, cx),
             #[cfg(all(feature = "platform", target_os = "linux"))]
             octara::module::HostSurfaceKind::Linux => self.native.present(ticket, payload, cx),
             #[cfg(all(feature = "platform", target_arch = "wasm32", target_os = "unknown"))]
@@ -197,12 +195,12 @@ impl OctaraModule for Share {
         }
     }
 
-    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+    #[cfg(all(feature = "platform", target_os = "macos"))]
     fn cancel(&mut self, ticket: CallTicket) {
         self.native.cancel(ticket);
     }
 
-    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios", target_os = "linux")))]
+    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "linux")))]
     fn shutdown(&mut self) {
         self.native = Default::default();
     }

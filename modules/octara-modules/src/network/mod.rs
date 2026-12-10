@@ -16,7 +16,7 @@ use octara::module::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 mod apple;
 #[cfg(all(feature = "platform", target_os = "linux"))]
 mod linux;
@@ -210,7 +210,7 @@ impl OctaraModule for MockNetwork {
 struct PlatformNetwork {
     feed: Feed,
     available: bool,
-    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+    #[cfg(all(feature = "platform", target_os = "macos"))]
     apple: Option<apple::Monitor>,
     #[cfg(all(feature = "platform", target_arch = "wasm32", target_os = "unknown"))]
     web: Option<web::Monitor>,
@@ -228,8 +228,8 @@ impl OctaraModule for PlatformNetwork {
             self.available = self.web.is_some();
         }
         self.feed.install(cx);
-        #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
-        if matches!(cx.host_kind(), octara::module::HostSurfaceKind::MacOs | octara::module::HostSurfaceKind::Ios) {
+        #[cfg(all(feature = "platform", target_os = "macos"))]
+        if cx.host_kind() == octara::module::HostSurfaceKind::MacOs {
             self.apple = apple::Monitor::start(self.feed.clone());
             self.available = self.apple.is_some();
         }
@@ -247,7 +247,7 @@ impl OctaraModule for PlatformNetwork {
 
     fn shutdown(&mut self) {
         self.feed.close();
-        #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+        #[cfg(all(feature = "platform", target_os = "macos"))]
         drop(self.apple.take());
         #[cfg(all(feature = "platform", target_arch = "wasm32", target_os = "unknown"))]
         drop(self.web.take());

@@ -11,7 +11,7 @@ mod render;
 pub(crate) use render::{FrameOutcome, FrameStorage, PreparedWindowFrame, SampleRequest, WakeRegistration};
 #[path = "os/surface_session.rs"]
 mod binding;
-#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+#[cfg(not(target_os = "macos"))]
 pub(crate) use binding::create_physical_surface;
 pub(crate) use binding::create_render_surface;
 
@@ -126,27 +126,7 @@ impl SurfaceSession {
     pub fn viewport(&mut self) -> SurfaceViewport {
         let [width, height] = self.os.physical_size();
         let scale = self.os.scale_factor().max(f32::EPSILON);
-        let viewport = SurfaceViewport {
-            size: Size::new(width as f32 / scale, height as f32 / scale),
-            scale,
-            safe_area: None,
-            keyboard_inset: 0.0,
-            ..Default::default()
-        };
-        match self.os.scene() {
-            Some(scene) => scene.viewport(viewport),
-            None => viewport,
-        }
-    }
-
-    #[cfg(target_os = "android")]
-    pub fn replacement_presentation(&self) -> Presentation {
-        self.presentation.for_replacement()
-    }
-
-    #[cfg(target_os = "android")]
-    pub fn resume_presentation(&mut self, presentation: Presentation) {
-        self.presentation = presentation;
+        SurfaceViewport::new(Size::new(width as f32 / scale, height as f32 / scale), scale)
     }
 
     pub fn surface(&self) -> RenderSurface {
@@ -207,7 +187,7 @@ impl SurfaceSession {
             && let Some((stamp, publication)) = engine.submitted()
         {
             self.hit_regions.update(stamp, publication);
-            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            #[cfg(target_os = "macos")]
             self.native_mounts.set_display_overlay(
                 (runtime.window_geometry().fullscreen && publication.next_deadline().is_none())
                     .then(|| publication.promotable_media())
@@ -320,20 +300,6 @@ impl SurfaceSession {
         true
     }
 
-    #[cfg(target_os = "ios")]
-    pub fn resize_from_layout(&mut self) -> bool {
-        if self.suspended || self.os.physical_size().contains(&0) {
-            return false;
-        }
-        self.redraw_at = None;
-        let paced = self.externally_paced();
-        self.apply_resize(false, false, (!paced).then(|| DrawTrigger::ResizeEnd(Instant::now())));
-        if paced {
-            self.request_frame();
-        }
-        true
-    }
-
     fn apply_resize(&mut self, active: bool, ending: bool, trigger: Option<DrawTrigger>) {
         self.pending_resize = false;
         let size = self.os.physical_size();
@@ -383,10 +349,6 @@ impl SurfaceSession {
         if suspended {
             self.invalidate_surface(true);
             self.set_frame_clock_activity(FrameClockActivity::Paused);
-        }
-        if let Some(scene) = self.os.scene() {
-            scene.set_suspended(suspended);
-        } else if suspended {
             self.os.text_input().focused(false);
         }
     }
@@ -468,9 +430,6 @@ impl SurfaceSession {
         }
         self.synchronize_editor(runtime);
         self.synchronize_cursor(runtime);
-        if let Some(scene) = self.os.scene() {
-            scene.sync_back(runtime.back_target());
-        }
         self.request_frame();
         if let octara::SurfaceKind::Sheet { spec, .. } = &runtime.options().kind
             && (spec.detents.contains(&octara::SheetDetent::FitContent) || spec.selected_detent == Some(octara::SheetDetent::FitContent))

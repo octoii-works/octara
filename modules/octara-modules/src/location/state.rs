@@ -244,7 +244,7 @@ pub(crate) struct Watch {
 }
 
 impl Watch {
-    #[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos", all(target_arch = "wasm32", target_os = "unknown"))))]
+    #[cfg(all(feature = "platform", any(target_os = "macos", all(target_arch = "wasm32", target_os = "unknown"))))]
     pub(crate) fn observe_permission(&self, permission: PermissionStatus) -> Result<(), ModuleError> {
         let mut state = self.feed.0.lock().unwrap();
         if state.active.as_ref().is_none_or(|watch| watch.ticket != self.ticket) {
@@ -263,10 +263,7 @@ impl Watch {
         }
     }
 
-    #[cfg(all(
-        feature = "platform",
-        any(target_os = "ios", target_os = "macos", target_os = "linux", all(target_arch = "wasm32", target_os = "unknown"))
-    ))]
+    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "linux", all(target_arch = "wasm32", target_os = "unknown"))))]
     pub(crate) fn publish(&self, position: Position) -> Result<(), ModuleError> {
         if !position.is_valid() {
             return Ok(());

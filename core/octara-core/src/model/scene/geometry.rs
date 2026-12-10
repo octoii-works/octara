@@ -1,11 +1,10 @@
 //! Geometry in logical pixels, including overlay placement.
 
-use crate::model::interaction::state::Orientation;
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
-mod fold;
-pub use fold::{DisplayFold, FoldState, InsetRect, SizeClass};
+mod viewport;
+pub use viewport::SizeClass;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Point {
@@ -208,8 +207,6 @@ pub struct SurfaceViewport {
     pub horizontal_size_class: Option<SizeClass>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vertical_size_class: Option<SizeClass>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fold: Option<DisplayFold>,
     /// Active system reservations in window coordinates.
     #[serde(default, skip_serializing_if = "SmallVec::is_empty")]
     pub occlusions: SmallVec<[Rect; 2]>,
@@ -230,7 +227,6 @@ impl SurfaceViewport {
             keyboard_inset: 0.0,
             horizontal_size_class: None,
             vertical_size_class: None,
-            fold: None,
             occlusions: SmallVec::new_const(),
         }
     }

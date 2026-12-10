@@ -41,7 +41,7 @@ use objc2_quartz_core::CAMetalLayer;
 use octara::module::CallTicket;
 use octara::module::{HostSurface, HostSurfaceKind, RawNativeSurface};
 use octara::runtime::SurfaceId;
-use octara::{StatusBarStyle, SurfaceChromeMetrics, SurfaceGeometry, SurfaceGeometryRequest, SurfaceOptions, WindowMaterial};
+use octara::{SurfaceChromeMetrics, SurfaceGeometry, SurfaceGeometryRequest, SurfaceOptions, WindowMaterial};
 use octara_core::model::interaction::input::{CursorStyle, DragItem, InteractionEvent, PasteEvent};
 use octara_core::model::scene::geometry::SurfaceViewport;
 use octara_core::model::scene::paint::Image;
@@ -406,14 +406,7 @@ unsafe impl OsWindow for MacWindow {
         self.chrome.configure(options);
     }
 
-    fn apply_presentation(
-        &mut self,
-        title: &str,
-        color_scheme: ColorScheme,
-        _material: WindowMaterial,
-        _status_bar: StatusBarStyle,
-        level: WindowLevel,
-    ) {
+    fn apply_presentation(&mut self, title: &str, color_scheme: ColorScheme, _material: WindowMaterial, level: WindowLevel) {
         self.window.setTitle(&NSString::from_str(title));
         window::set_level(&self.window, level);
         // SAFETY: These are process-lifetime AppKit appearance names.

@@ -23,7 +23,6 @@ pub fn window_options(title: impl Into<Arc<str>>, width: f32, height: f32) -> Su
             keyboard_inset: 0.0,
             ..Default::default()
         },
-        touch: cfg!(target_os = "ios"),
         ..Default::default()
     }
 }

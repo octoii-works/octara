@@ -18,7 +18,6 @@ impl Font {
     pub const fn default_weight(self) -> Weight {
         match self {
             Self::Caption | Self::Body => Weight::Regular,
-            Self::Subheadline if cfg!(target_os = "ios") => Weight::Medium,
             Self::Subheadline => Weight::Regular,
             Self::Headline | Self::Title3 | Self::Title2 => Weight::Semibold,
             Self::Title1 | Self::LargeTitle => Weight::Bold,
@@ -71,22 +70,17 @@ impl Typography {
 
 impl Default for Typography {
     fn default() -> Self {
-        let ios = cfg!(target_os = "ios");
-        let metrics = |desktop: (f32, f32), touch: (f32, f32)| {
-            let (size, line_height) = if ios { touch } else { desktop };
-            TextScale::new(size, line_height)
-        };
         Self {
             sans: "system-ui",
             mono: "ui-monospace",
-            caption: metrics((11.0, 14.0), (12.0, 16.0)).with_tracking(0.006),
-            subheadline: metrics((12.0, 16.0), (15.0, 20.0)),
-            body: metrics((13.0, 18.0), (17.0, 22.0)).with_tracking(if ios { -0.020 } else { -0.004 }),
-            headline: metrics((13.0, 18.0), (17.0, 22.0)).with_tracking(-0.006),
-            title3: metrics((15.0, 20.0), (20.0, 25.0)).with_tracking(-0.010),
-            title2: metrics((17.0, 22.0), (22.0, 28.0)).with_tracking(-0.014),
-            title1: metrics((22.0, 28.0), (28.0, 34.0)).with_tracking(-0.018),
-            large_title: metrics((26.0, 32.0), (34.0, 41.0)).with_tracking(-0.022),
+            caption: TextScale::new(11.0, 14.0).with_tracking(0.006),
+            subheadline: TextScale::new(12.0, 16.0),
+            body: TextScale::new(13.0, 18.0).with_tracking(-0.004),
+            headline: TextScale::new(13.0, 18.0).with_tracking(-0.006),
+            title3: TextScale::new(15.0, 20.0).with_tracking(-0.010),
+            title2: TextScale::new(17.0, 22.0).with_tracking(-0.014),
+            title1: TextScale::new(22.0, 28.0).with_tracking(-0.018),
+            large_title: TextScale::new(26.0, 32.0).with_tracking(-0.022),
         }
     }
 }

@@ -195,7 +195,7 @@ impl Actor {
                 Ok(())
             }
             Err(error) => {
-                // Mobile browsers can require a service worker to display a
+                // Some browsers require a service worker to display a
                 // notification even after permission has been granted.
                 let Some(worker) = registration(&self.window).await? else { return Err(web_error(error)) };
                 let promise = worker.show_notification_with_options(&notification.title, &options).map_err(web_error)?;

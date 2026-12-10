@@ -1,66 +1,19 @@
-use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send, rc::Retained, runtime::ProtocolObject};
-use objc2_foundation::{NSObject, NSObjectProtocol};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, rc::Retained, runtime::ProtocolObject, sel};
+use objc2_app_kit::{NSFont, NSFontManager, NSWindowDelegate};
+use objc2_foundation::{NSNotification, NSObject, NSObjectProtocol};
 use octara::module::{CallTicket, ModuleCallCx, ModuleError};
 
 use super::{FontSelection, Pick};
-use crate::platform::completion::{self, Completion};
+use crate::platform::{
+    completion::{self, Completion},
+    lease::Restore,
+};
 
-#[cfg(target_os = "ios")]
-use objc2_ui_kit::{UIFontPickerViewController, UIFontPickerViewControllerConfiguration, UIFontPickerViewControllerDelegate};
-
-#[cfg(target_os = "ios")]
-define_class!(
-    #[unsafe(super(NSObject))]
-    #[thread_kind = MainThreadOnly]
-    #[name = "OctaraModuleFontPickerDelegate"]
-    #[ivars = Completion<Option<FontSelection>>]
-    struct Delegate;
-
-    unsafe impl NSObjectProtocol for Delegate {}
-
-    unsafe impl UIFontPickerViewControllerDelegate for Delegate {
-        #[unsafe(method(fontPickerViewControllerDidCancel:))]
-        fn cancel(&self, _: &UIFontPickerViewController) {
-            self.ivars().finish(Ok(None));
-        }
-
-        #[unsafe(method(fontPickerViewControllerDidPickFont:))]
-        fn select(&self, picker: &UIFontPickerViewController) {
-            let value = picker.selectedFontDescriptor().map(|descriptor| FontSelection {
-                // SAFETY: The descriptor came from a successful native font selection.
-                postscript_name: unsafe { descriptor.postscriptName() }.to_string(),
-            });
-            self.ivars().finish(Ok(value));
-        }
-    }
-);
-
-#[cfg(target_os = "ios")]
-pub(super) fn present(ticket: CallTicket, cx: &mut ModuleCallCx<'_>) -> Result<(), ModuleError> {
-    let (mtm, presenter) = crate::platform::apple::presenter(cx)?;
-    let (complete, receive) = Completion::channel();
-    let delegate = mtm.alloc::<Delegate>().set_ivars(complete);
-    // SAFETY: Initialize the retained delegate before giving UIKit its weak reference.
-    let delegate: Retained<Delegate> = unsafe { msg_send![super(delegate), init] };
-    let configuration = UIFontPickerViewControllerConfiguration::new(mtm);
-    let controller = UIFontPickerViewController::initWithConfiguration(mtm.alloc(), &configuration);
-    controller.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
-    let restore = crate::platform::apple::present(&presenter, controller.into_super(), delegate);
-    completion::wait::<Pick>(cx, ticket, receive, restore)
-}
-
-#[cfg(target_os = "macos")]
-use objc2_app_kit::{NSFont, NSFontManager, NSWindowDelegate};
-#[cfg(target_os = "macos")]
-use objc2_foundation::NSNotification;
-
-#[cfg(target_os = "macos")]
 struct Selection {
     complete: Completion<Option<FontSelection>>,
     original_font: Retained<NSFont>,
 }
 
-#[cfg(target_os = "macos")]
 define_class!(
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
@@ -86,11 +39,7 @@ define_class!(
     }
 );
 
-#[cfg(target_os = "macos")]
 pub(super) fn present(ticket: CallTicket, cx: &mut ModuleCallCx<'_>) -> Result<(), ModuleError> {
-    use crate::platform::lease::Restore;
-    use objc2::{MainThreadMarker, sel};
-
     let mtm = MainThreadMarker::new().ok_or(ModuleError::Unavailable)?;
     let manager = NSFontManager::sharedFontManager(mtm);
     let panel = manager.fontPanel(true).ok_or(ModuleError::Unavailable)?;

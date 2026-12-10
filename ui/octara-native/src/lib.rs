@@ -10,7 +10,7 @@ mod interaction;
 pub mod modals;
 mod painted;
 
-pub use chrome::{navigation_bar, tab_bar, titlebar_drag_area, titlebar_maximize_button, tracking_separator, window_toolbar};
+pub use chrome::{titlebar_drag_area, titlebar_maximize_button, tracking_separator, window_toolbar};
 pub use containers::{Popover, Sheet, popover, sheet};
 pub use controls::{
     Button, ButtonRole, Checkbox, CheckboxValue, ColorWell, ColorWellStyle, NativeButtonStyle, NativeControlSize, PopupButton, Progress,
@@ -32,4 +32,4 @@ pub use controls::{
 
 pub use controls::{Tooltip, tooltip};
 
-pub use chrome::{Accessory, tab_accessory, titlebar_accessory};
+pub use chrome::{Accessory, titlebar_accessory};

@@ -69,17 +69,6 @@ impl Workspace {
         self.settle();
     }
 
-    fn scroll_to(&mut self, id: &str, offset: f32) {
-        let node = self.node(id);
-        self.driver.app_mut().update_surface(self.window, |w| w.scroll_to(node, Vec2::new(0.0, offset))).unwrap();
-        self.settle();
-    }
-
-    fn scroll_offset(&self, id: &str) -> f32 {
-        let node = self.node(id);
-        self.runtime().tree().scroll(node).unwrap_or_else(|| panic!("{id} is not a scrollport")).offset.y
-    }
-
     fn viewport(&mut self, viewport: SurfaceViewport) {
         self.driver.dispatch(self.window, Input::Host(HostReply::ViewportChanged(viewport))).unwrap();
         self.settle();
@@ -145,76 +134,6 @@ fn virtual_navigation_and_filters_use_the_entire_workspace() {
     ui.press("projects-filters");
     assert!(ui.shown("projects-reset-filters"));
     ui.press("projects-filter-done");
-}
-
-#[test]
-fn editor_and_scroll_are_retained_across_fold_postures() {
-    let mut flat = SurfaceViewport::new(Size::new(951.0, 800.0), 3.0);
-    flat.horizontal_size_class = Some(SizeClass::Regular);
-    let mut ui = Workspace::mount(Options::default(), flat.clone());
-    let sidebar = ui.node("projects-sidebar");
-    let list = ui.node("projects-task-list");
-    let editor = ui.node("projects-comment");
-    ui.press("projects-task-1");
-    ui.edit("projects-comment", "Draft from the unfolded screen");
-    ui.scroll_to("projects-task-list", 600.0);
-    let offset = ui.scroll_offset("projects-task-list");
-    assert_eq!(offset, 600.0);
-
-    let mut closed = flat.clone();
-    closed.size = Size::new(430.0, 860.0);
-    closed.horizontal_size_class = Some(SizeClass::Compact);
-    closed.fold = Some(DisplayFold {
-        orientation: Orientation::Vertical,
-        bounds: Rect::new(214.0, 0.0, 2.0, 860.0),
-        margins: InsetRect::default(),
-        state: FoldState::Closed,
-    });
-    ui.viewport(closed);
-    assert!(!ui.shown("projects-sidebar"));
-    assert!(!ui.shown("projects-task-list"));
-    assert!(ui.shown("projects-comment"));
-    assert_eq!(ui.node("projects-comment"), editor);
-    ui.press("projects-detail-back");
-    assert!(ui.shown("projects-task-list"));
-    assert_eq!(ui.node("projects-task-list"), list);
-    assert_eq!(ui.scroll_offset("projects-task-list"), offset);
-
-    let mut book = flat.clone();
-    book.fold = Some(DisplayFold {
-        orientation: Orientation::Vertical,
-        bounds: Rect::new(447.0, 0.0, 48.0, 800.0),
-        margins: InsetRect { left: 5.0, right: 5.0, ..Default::default() },
-        state: FoldState::HalfOpened,
-    });
-    ui.viewport(book);
-    assert_eq!(ui.node("projects-sidebar"), sidebar);
-    assert_eq!(ui.node("projects-task-list"), list);
-    let left = ui.rect("projects-sidebar");
-    let right = ui.rect("projects-workspace");
-    let list_pane = ui.rect("projects-list-pane");
-    assert!((left.right() - 447.0).abs() < 0.05, "{left:?}");
-    assert!((right.x - 495.0).abs() < 0.05, "{right:?}");
-    assert!(ui.shown("projects-list-pane") && (list_pane.x - right.x).abs() < 0.05, "{list_pane:?} within {right:?}");
-
-    let mut propped = flat.clone();
-    propped.fold = Some(DisplayFold {
-        orientation: Orientation::Horizontal,
-        bounds: Rect::new(0.0, 365.0, 951.0, 32.0),
-        margins: InsetRect::default(),
-        state: FoldState::HalfOpened,
-    });
-    ui.viewport(propped);
-    let above = ui.rect("projects-sidebar");
-    let below = ui.rect("projects-workspace");
-    assert!((above.bottom() - 365.0).abs() < 0.05, "{above:?}");
-    assert!((below.y - 397.0).abs() < 0.05, "{below:?}");
-    assert_eq!(ui.node("projects-comment"), editor);
-    assert_eq!(ui.node("projects-task-list"), list);
-
-    ui.viewport(flat);
-    assert_eq!(ui.scroll_offset("projects-task-list"), offset);
-    assert_eq!(ui.runtime().tree().editor(editor).unwrap().value(), "Draft from the unfolded screen");
 }
 
 #[test]
@@ -364,7 +283,6 @@ fn native_titlebar_aligns_all_panes_and_reserves_the_traffic_lights() {
                 traffic_light_rect: Some(traffic),
                 leading_inset: traffic.right(),
                 trailing_inset: 0.0,
-                ..Default::default()
             })),
         )
         .unwrap();

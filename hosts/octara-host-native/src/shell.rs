@@ -70,8 +70,6 @@ struct Shell {
     windows: BTreeMap<SurfaceId, SurfaceSession>,
     retired: Vec<SurfaceSession>,
     pending_windows: BTreeSet<SurfaceId>,
-    #[cfg(target_os = "android")]
-    suspended_surfaces: BTreeMap<SurfaceId, crate::presentation::Presentation>,
     frame_input: FrameInput,
     physical_event: bool,
     device: Option<Arc<RenderDevice>>,
@@ -90,9 +88,9 @@ impl Shell {
     fn new(definition: AppDefinition, host: &dyn OsHost, sender: PlatformSender, options: NativeAppOptions) -> Result<Self, String> {
         let NativeAppOptions { config, media_transport, hook, first_frame, .. } = options;
         let config = config.unwrap_or_else(ShellConfig::from_env);
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(target_os = "macos")]
         let device = Some(rendering::apple_frame_device().map_err(|error| error.to_string())?);
-        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+        #[cfg(not(target_os = "macos"))]
         let device = None;
         let generation = u64::from(device.is_some());
         let device_generation = device.as_ref().map(|_| Self::track_device(generation, &sender));
@@ -101,12 +99,10 @@ impl Shell {
         let mut app = App::new(move |_, _| {
             let config = SceneProjectorConfig { system_fonts: true, supports_surface_materials, ..Default::default() };
             let engine = SceneProjector::new(config);
-            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            #[cfg(target_os = "macos")]
             let engine = engine.with_symbol_resolver(crate::os::apple_symbols::AppleSymbols);
             #[cfg(target_os = "linux")]
             let engine = engine.with_symbol_resolver(os::linux::symbols::LinuxSymbols::discover());
-            #[cfg(target_os = "android")]
-            let engine = engine.with_symbol_resolver(crate::os::android::AndroidSymbols);
             #[cfg(target_os = "windows")]
             let engine = engine.with_symbol_resolver(crate::os::windows::symbols::WindowsSymbols::discover());
             let engine = engine.with_telemetry_backend(native_frame_backend());
@@ -145,8 +141,6 @@ impl Shell {
             windows: BTreeMap::new(),
             retired: Vec::new(),
             pending_windows: BTreeSet::new(),
-            #[cfg(target_os = "android")]
-            suspended_surfaces: BTreeMap::new(),
             frame_input: FrameInput::default(),
             physical_event: false,
             device,
@@ -176,12 +170,12 @@ impl Shell {
     }
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 fn prefer_mapped_frames() -> bool {
     std::env::var_os("OCTARA_METAL_FRAME_STORAGE").is_none_or(|storage| storage != "ram")
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+#[cfg(not(target_os = "macos"))]
 fn prefer_mapped_frames() -> bool {
     std::env::var_os("OCTARA_VULKAN_FRAME_STORAGE").is_some_and(|storage| storage == "mapped")
 }
@@ -254,5 +248,5 @@ fn read_restart(config: &ShellConfig) -> Result<Option<RestartState>, String> {
 
 pub(crate) fn native_frame_backend() -> octara_core::model::inspect::telemetry::FrameBackend {
     use octara_core::model::inspect::telemetry::FrameBackend;
-    if cfg!(any(target_os = "macos", target_os = "ios")) { FrameBackend::NativeMetal } else { FrameBackend::NativeVulkan }
+    if cfg!(target_os = "macos") { FrameBackend::NativeMetal } else { FrameBackend::NativeVulkan }
 }

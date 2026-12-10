@@ -33,33 +33,6 @@ fn activate_id(driver: &mut HeadlessDriver, window: SurfaceId, id: &str) -> bool
 }
 
 #[test]
-fn ios_button_leaves_width_for_native_measurement() {
-    let mut driver = HeadlessDriver::default();
-    driver
-        .app_mut()
-        .runtime_mut()
-        .set_host_capabilities(
-            HostCapabilities::for_surface(HostSurfaceKind::Ios),
-            HostControlMetrics { button_height: 30.0, ..Default::default() },
-        )
-        .unwrap();
-    let [window] = driver
-        .launch(
-            AppDefinition::new()
-                .with_module(Module(Records::default()))
-                .surface(SurfaceDefinition::new(SurfaceOptions::default(), |_| hstack().child(button("Close")))),
-        )
-        .unwrap()
-        .try_into()
-        .unwrap();
-    let tree = tree(&driver, window);
-    let button = tree.native_nodes().find(|&node| tree.native(node).unwrap().kind == BUTTON).unwrap();
-    let layout = tree.layout_style(button);
-    assert!(layout.size.width.is_none());
-    assert!(layout.size.height.is_some());
-}
-
-#[test]
 fn native_form_props_and_events_share_the_controlled_bindings() {
     let mut driver = native_driver();
     let (choice, query, search_submits, color, date, count, disabled) = driver

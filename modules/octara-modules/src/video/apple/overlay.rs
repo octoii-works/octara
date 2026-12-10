@@ -12,13 +12,9 @@ pub(super) struct Overlay {
 
 impl Overlay {
     pub(super) fn new(surface: HostSurface<'_>) -> Option<Self> {
-        let native_view = match surface.raw_native()? {
-            RawNativeSurface::AppKit { underlay_view, .. } | RawNativeSurface::UiKit { underlay_view, .. } => underlay_view,
-            _ => return None,
-        };
-        // SAFETY: The host lends a live view on the owning UI thread. Both view
-        // classes expose superview and layer as read-only Objective-C properties.
-        let parent: Option<Retained<AnyObject>> = unsafe { msg_send![native_view.cast::<AnyObject>().as_ref(), superview] };
+        let RawNativeSurface::AppKit { underlay_view, .. } = surface.raw_native()? else { return None };
+        // SAFETY: The host lends a live NSView on the AppKit thread.
+        let parent: Option<Retained<AnyObject>> = unsafe { msg_send![underlay_view.cast::<AnyObject>().as_ref(), superview] };
         let parent = parent?;
         let parent_layer: Option<Retained<CALayer>> = unsafe { msg_send![&*parent, layer] };
         let parent_layer = parent_layer?;

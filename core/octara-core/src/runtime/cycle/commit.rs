@@ -109,14 +109,6 @@ impl AppRuntime {
                 routed.push_back(Routed::Intent(window.id, InteractionIntent::Gesture(gesture)));
             }
         }
-        for window in self.windows.values_mut() {
-            if let Some((_, handler)) = window.back
-                && window.named_command("navigation.back").is_none_or(|(_, current)| handler != current)
-            {
-                window.back = None;
-                self.world.write(window.scope, Some(window.id)).set_if_changed(window.env.back_progress, None);
-            }
-        }
         self.tasks.cancel_retired_scopes(&self.world);
         let retired_containers: Vec<_> = self
             .windows

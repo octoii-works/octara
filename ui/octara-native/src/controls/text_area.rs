@@ -3,7 +3,6 @@
 use super::common::{Change, Fields, Projection, control_props, controlled, interactive_methods, names};
 use crate::painted;
 use octara::{
-    model::surface::host::capabilities::HostSurfaceKind,
     native_controls::{NativeControlEvent, NativeTextAreaSpec},
     prelude::*,
 };
@@ -69,13 +68,7 @@ impl TextArea {
         let value = controlled(build, value, disabled, change);
         let projection = Projection::new::<NativeTextAreaSpec>(build);
         let native = move |read: &mut ReadCx<'_>| projection.supports_native(read);
-        let env = build.env();
         let focus = build.signal(false);
-        // Android lends a single activity editor to the currently focused logical control.
-        let attach_editor = move |read: &mut ReadCx<'_>| {
-            read.get(env.host_capabilities).surface != HostSurfaceKind::Android
-                || (read.get(focus) && !read.get(disabled) && read.get(env.appears_active))
-        };
         let focus_id: Arc<str> = format!("octara.native.area.{:?}", focus.id()).into();
         let id = fields.id.map(Arc::<str>::from);
         let editor = keyed(native, move |_, &is_native| {
@@ -83,9 +76,8 @@ impl TextArea {
                 let submit = submit.clone();
                 let focus_id = focus_id.clone();
                 let focus_name = focus_id.clone();
-                let overlay = projection.visual_when(
+                let overlay = projection.visual(
                     |_| Size::new(248.0, 120.0),
-                    attach_editor,
                     {
                         let placeholder = placeholder.clone();
                         move |read| {

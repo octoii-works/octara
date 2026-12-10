@@ -3,11 +3,7 @@ id = "octara.secure_store"
 schema = 1
 
 [apple.frameworks]
-ios = ["Security"]
 macos = ["Security"]
-
-[ios.optional_entitlements]
-"keychain-access-groups" = "${keychain_access_groups}"
 
 [macos.optional_entitlements]
 "keychain-access-groups" = "${keychain_access_groups}"

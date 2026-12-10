@@ -14,7 +14,7 @@ pub(super) struct HitRegions {
 impl HitRegions {
     pub(super) fn install(os: &mut dyn OsWindow) -> Self {
         let hits = Self::default();
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(target_os = "macos")]
         {
             let regions = Rc::downgrade(&hits.regions);
             os.set_native_hit_test(Box::new(move |point| {
@@ -23,7 +23,7 @@ impl HitRegions {
                 })
             }));
         }
-        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+        #[cfg(not(target_os = "macos"))]
         let _ = os;
         hits
     }

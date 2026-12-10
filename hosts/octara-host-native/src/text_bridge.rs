@@ -4,14 +4,14 @@ use crate::os::ActiveEditorView;
 use octara::EditorRope;
 use octara::runtime::Input;
 use octara::tree::editor::{EditorMirror, EditorSlot};
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 use octara_core::model::interaction::input::EditorCommand;
 use octara_core::model::interaction::input::EditorEvent;
-#[cfg(any(target_os = "macos", target_os = "ios", test))]
+#[cfg(any(target_os = "macos", test))]
 use octara_core::model::scene::geometry::Point;
 use octara_core::model::scene::geometry::Rect;
 use octara_core::model::scene::identity::EditorSessionId;
-#[cfg(any(target_os = "macos", target_os = "ios", test))]
+#[cfg(any(target_os = "macos", test))]
 use octara_core::model::scene::text::TextLine;
 use octara_core::model::scene::text::{InputTraits, TextEdit, TextGeometry};
 use std::collections::VecDeque;
@@ -63,14 +63,6 @@ pub(crate) struct BridgeSession {
     document: EditorMirror,
 }
 
-#[cfg(any(target_os = "ios", test))]
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct SelectionBox {
-    pub range: Range<usize>,
-    pub rect: Rect,
-    pub rtl: bool,
-}
-
 #[cfg(any(target_os = "linux", test))]
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct SurroundingText<'a> {
@@ -90,7 +82,7 @@ impl HostTextBridge {
         Some((session.id, session.revision()))
     }
 
-    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux"))]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     pub(crate) fn is_composing(&self) -> bool {
         self.session().is_some_and(|session| session.editor().composition().is_some())
     }
@@ -99,12 +91,12 @@ impl HostTextBridge {
         self.stamp().is_some_and(|(session, expected_rev)| self.propose(EditorEvent::Edit { session, expected_rev, edit }, false))
     }
 
-    #[cfg(any(target_os = "macos", target_os = "ios", test))]
+    #[cfg(any(target_os = "macos", test))]
     pub(crate) fn select(&mut self, selection: (usize, usize)) -> bool {
         self.stamp().is_some_and(|(session, expected_rev)| self.propose(EditorEvent::Select { session, expected_rev, selection }, false))
     }
 
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(target_os = "macos")]
     pub(crate) fn command(&mut self, command: EditorCommand) -> bool {
         self.stamp().is_some_and(|(session, expected_rev)| self.propose(EditorEvent::Command { session, expected_rev, command }, true))
     }
@@ -143,26 +135,9 @@ impl HostTextBridge {
         Some(Input::Editor(proposal.event))
     }
 
-    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux"))]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     pub(crate) fn drain(&mut self, out: &mut Vec<Input>) {
         out.extend(self.take());
-    }
-
-    #[cfg(target_os = "ios")]
-    pub(crate) fn clear(&mut self) {
-        *self = Self::default();
-    }
-
-    /// Preview the notifications before a platform delegate can query the old display.
-    #[cfg(any(target_os = "ios", test))]
-    pub(crate) fn sync_changes(&self, active: Option<&ActiveEditorView<'_>>) -> SyncOutcome {
-        let next = active.map(BridgeSession::new);
-        let reconcile = self.reconcile(next.as_ref());
-        if matches!(reconcile, Reconcile::Restyled) {
-            let rebased = self.rebase(next.expect("restyled active editor"));
-            return self.sync_outcome(rebased.session(), false);
-        }
-        self.sync_outcome(self.visible_after_sync(next.as_ref(), reconcile), matches!(reconcile, Reconcile::Reject))
     }
 
     pub(crate) fn sync(&mut self, active: Option<&ActiveEditorView<'_>>) -> SyncOutcome {
@@ -301,7 +276,7 @@ impl BridgeSession {
         self.editor().displayed_selection()
     }
 
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(target_os = "macos")]
     pub(crate) fn selected_range(&self) -> Option<Range<usize>> {
         self.selection().map(|(anchor, caret)| anchor.min(caret)..anchor.max(caret))
     }
@@ -318,7 +293,7 @@ impl BridgeSession {
         Some(surrounding(self.editor().rope().as_str(), self.editor().selection(), max_bytes))
     }
 
-    #[cfg(any(target_os = "macos", target_os = "ios", test))]
+    #[cfg(any(target_os = "macos", test))]
     pub(crate) fn first_rect(&self, range: Range<usize>) -> Option<(Range<usize>, Rect)> {
         let caret = self.selection().map(|(_, caret)| caret);
         let fallback = || self.caret.map(|rect| (caret.unwrap_or(range.start)..caret.unwrap_or(range.start), rect));
@@ -326,43 +301,12 @@ impl BridgeSession {
         if range.is_empty() && caret == Some(range.start) { fallback().or_else(measured) } else { measured().or_else(fallback) }
     }
 
-    #[cfg(any(target_os = "ios", test))]
-    pub(crate) fn selection_rects(&self, range: Range<usize>) -> Vec<SelectionBox> {
-        let Some(geometry) = &self.geometry else { return Vec::new() };
-        geometry
-            .lines
-            .iter()
-            .flat_map(|line| line.fragments.iter())
-            .filter(|fragment| range.start < fragment.range.end && fragment.range.start < range.end)
-            .map(|fragment| SelectionBox {
-                range: fragment.range.clone(),
-                rect: offset_rect(fragment.rect, geometry.origin),
-                rtl: fragment.rtl,
-            })
-            .collect()
-    }
-
     #[cfg(any(target_os = "macos", test))]
     pub(crate) fn character_index_at(&self, point: Point) -> Option<usize> {
-        self.hit_index(point, false)
-    }
-
-    #[cfg(any(target_os = "ios", test))]
-    pub(crate) fn closest_character_index_at(&self, point: Point) -> Option<usize> {
-        self.hit_index(point, true)
-    }
-
-    #[cfg(any(target_os = "macos", target_os = "ios", test))]
-    fn hit_index(&self, point: Point, closest: bool) -> Option<usize> {
         let geometry = self.geometry.as_ref()?;
         let y = point.y - geometry.origin.y;
         let x = point.x - geometry.origin.x;
-        let line = if closest {
-            let distance = |line: &TextLine| (line.rect.y - y).max(y - line.rect.bottom()).max(0.0);
-            geometry.lines.iter().min_by(|left, right| distance(left).total_cmp(&distance(right)))?
-        } else {
-            geometry.lines.iter().find(|line| line.rect.y <= y && y < line.rect.bottom())?
-        };
+        let line = geometry.lines.iter().find(|line| line.rect.y <= y && y < line.rect.bottom())?;
         Some(
             line.fragments
                 .iter()
@@ -377,12 +321,7 @@ impl BridgeSession {
     }
 }
 
-#[cfg(any(target_os = "ios", test))]
-pub(crate) fn utf16_offset(rope: &EditorRope, offset: usize) -> usize {
-    rope.utf16_byte_bounds(offset).map_or_else(|| rope.len(), |(floor, _)| floor)
-}
-
-#[cfg(any(target_os = "macos", target_os = "ios", test))]
+#[cfg(any(target_os = "macos", test))]
 pub(crate) fn utf16_range(rope: &EditorRope, range: Range<usize>) -> Option<Range<usize>> {
     if range.end < range.start {
         return None;
@@ -392,7 +331,7 @@ pub(crate) fn utf16_range(rope: &EditorRope, range: Range<usize>) -> Option<Rang
     Some(start..end)
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios", test))]
+#[cfg(any(target_os = "macos", test))]
 pub(crate) fn native_range(rope: &EditorRope, range: Range<usize>) -> Option<Range<usize>> {
     Some(rope.byte_to_utf16(range.start)?..rope.byte_to_utf16(range.end)?)
 }
@@ -413,7 +352,7 @@ fn surrounding(text: &str, (mut anchor, cursor): (usize, usize), max_bytes: usiz
     SurroundingText { text: &text[start..end], cursor: cursor - start, anchor: anchor - start, start }
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios", test))]
+#[cfg(any(target_os = "macos", test))]
 fn first_rect(geometry: &TextGeometry, range: Range<usize>) -> Option<(Range<usize>, Rect)> {
     let line = geometry.lines.iter().rfind(|line| line.range.start <= range.start && range.start <= line.range.end)?;
     let mut covered = range.start..range.start;
@@ -433,7 +372,7 @@ fn first_rect(geometry: &TextGeometry, range: Range<usize>) -> Option<(Range<usi
     Some((covered, offset_rect(rect, geometry.origin)))
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios", test))]
+#[cfg(any(target_os = "macos", test))]
 fn caret_x(line: &TextLine, byte: usize) -> f32 {
     line.fragments
         .iter()
@@ -442,7 +381,7 @@ fn caret_x(line: &TextLine, byte: usize) -> f32 {
         .map_or(line.rect.x, |fragment| if (byte >= fragment.range.end) != fragment.rtl { fragment.rect.right() } else { fragment.rect.x })
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios", test))]
+#[cfg(any(target_os = "macos", test))]
 fn offset_rect(rect: Rect, offset: Point) -> Rect {
     Rect { x: rect.x + offset.x, y: rect.y + offset.y, ..rect }
 }

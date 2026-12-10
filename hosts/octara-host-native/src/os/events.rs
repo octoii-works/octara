@@ -76,11 +76,7 @@ pub enum PlatformEvent {
     InstanceActivation,
     WindowCloseRequested(SurfaceId),
     WindowDestroyed(SurfaceId),
-    #[cfg(target_os = "android")]
-    WindowSurfaceUnavailable(SurfaceId),
     WindowResized(SurfaceId),
-    #[cfg(target_os = "ios")]
-    WindowLayout(SurfaceId),
     WindowMoved(SurfaceId),
     WindowFocused {
         window: SurfaceId,

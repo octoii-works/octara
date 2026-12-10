@@ -80,11 +80,7 @@ fn layout_digest(window: &SurfaceRuntime) -> [u8; 32] {
     if let Some(rect) = mark_optional(&mut digest, safe_area) {
         floats(&mut digest, rect_coordinates(rect));
     }
-    if viewport.horizontal_size_class.is_some()
-        || viewport.vertical_size_class.is_some()
-        || viewport.fold.is_some()
-        || !viewport.occlusions.is_empty()
-    {
+    if viewport.horizontal_size_class.is_some() || viewport.vertical_size_class.is_some() || !viewport.occlusions.is_empty() {
         digest.update(b"viewport display geometry");
         digest.update(serde_json::to_vec(viewport).expect("serializable viewport display geometry"));
     }

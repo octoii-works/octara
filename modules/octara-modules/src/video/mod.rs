@@ -4,7 +4,7 @@
 //! This also enables playback in Markdown video blocks. Install [`mock`] in headless tests.
 //! Disable the default `platform` feature for a headless build without platform dependencies.
 
-#[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 mod apple;
 mod mock;
 #[cfg(all(feature = "platform", target_arch = "wasm32", target_os = "unknown"))]
@@ -45,7 +45,7 @@ pub fn send(write: &mut WriteCx<'_>, target_test_id: &str, command: VideoCommand
     write.send_typed_native_command(target_test_id, command, None)
 }
 
-/// Enable playback on macOS, iOS, or Web with the `platform` feature.
+/// Enable playback on macOS or Web with the `platform` feature.
 /// If playback is unavailable, the view displays the authored poster.
 pub fn module() -> impl OctaraModule {
     VideoModule { mock: false }
@@ -71,8 +71,6 @@ impl OctaraModule for VideoModule {
             (HostSurfaceKind::Headless, true) => cx.native_views().register::<mock::Video>(),
             #[cfg(all(feature = "platform", target_os = "macos"))]
             (HostSurfaceKind::MacOs, false) => cx.native_views().register::<apple::Video>(),
-            #[cfg(all(feature = "platform", target_os = "ios"))]
-            (HostSurfaceKind::Ios, false) => cx.native_views().register::<apple::Video>(),
             #[cfg(all(feature = "platform", target_arch = "wasm32", target_os = "unknown"))]
             (HostSurfaceKind::Web, false) => cx.native_views().register::<web::Video>(),
             _ => return Ok(()),
@@ -92,7 +90,7 @@ impl OctaraModule for VideoModule {
 
 fn slot(host: HostSurfaceKind) -> NativeSlot {
     match host {
-        HostSurfaceKind::MacOs | HostSurfaceKind::Ios => NativeSlot::Media,
+        HostSurfaceKind::MacOs => NativeSlot::Media,
         _ => NativeSlot::Underlay,
     }
 }

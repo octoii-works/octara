@@ -30,7 +30,7 @@ pub(crate) struct NativeMediaLoader {
 
 impl NativeMediaLoader {
     pub(crate) fn new(workers: WorkerPool, transport: Option<Arc<dyn MediaTransport>>) -> Self {
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(target_os = "macos")]
         let transport = transport.or_else(|| Some(Arc::new(crate::os::apple_transport::AppleMediaTransport)));
         Self { workers, transport }
     }
@@ -139,17 +139,17 @@ fn check_request_cancel(external: &CancellationToken, cancel: &MediaCancellation
     check_cancel(cancel)
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 fn decode(bytes: &[u8]) -> Result<Image, Failure> {
     crate::os::apple_media::decode(bytes).map_err(Arc::from)
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 fn resize(frame: &ImageFrame, width: u32, height: u32) -> Result<Image, Failure> {
     crate::os::apple_media::resize(frame, width, height).map_err(Arc::from)
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+#[cfg(not(target_os = "macos"))]
 fn decode(bytes: &[u8]) -> Result<Image, Failure> {
     if image::guess_format(bytes).ok() == Some(image::ImageFormat::Avif) {
         return Err(Arc::from("The built-in decoder on this platform does not support AVIF"));
@@ -166,7 +166,7 @@ fn decode(bytes: &[u8]) -> Result<Image, Failure> {
     Ok(Image::rgba(width, height, pixels.into_raw()))
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+#[cfg(not(target_os = "macos"))]
 fn resize(frame: &ImageFrame, width: u32, height: u32) -> Result<Image, Failure> {
     let source = image::ImageBuffer::<image::Rgba<u8>, _>::from_raw(frame.width, frame.height, &*frame.rgba)
         .ok_or_else(|| Arc::from("Invalid decoded image"))?;
@@ -175,7 +175,7 @@ fn resize(frame: &ImageFrame, width: u32, height: u32) -> Result<Image, Failure>
 }
 
 fn application_resources() -> Option<PathBuf> {
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(target_os = "macos")]
     if let Some(path) = objc2::rc::autoreleasepool(|_| {
         use objc2_foundation::NSBundle;
         let bundle = NSBundle::mainBundle();

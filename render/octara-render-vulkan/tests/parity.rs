@@ -1,4 +1,4 @@
-#![cfg(any(target_os = "linux", target_os = "windows", target_os = "android"))]
+#![cfg(any(target_os = "linux", target_os = "windows"))]
 
 use octara_core::model::scene::image::Image;
 use octara_render::frame::pack_half4;

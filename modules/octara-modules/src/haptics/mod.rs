@@ -82,43 +82,6 @@ impl<F: FnMut(HostSurfaceKind, Haptic) -> Result<(), ModuleError> + 'static> Oct
     }
 }
 
-#[cfg(all(feature = "platform", target_os = "ios"))]
-#[allow(deprecated)] // Haptics calls can originate outside a window, so use view-independent initializers.
-fn play(kind: HostSurfaceKind, feedback: Haptic) -> Result<(), ModuleError> {
-    use objc2::MainThreadMarker;
-    use objc2_ui_kit::{
-        UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UINotificationFeedbackGenerator, UINotificationFeedbackType,
-        UISelectionFeedbackGenerator,
-    };
-
-    if kind != HostSurfaceKind::Ios {
-        return Err(ModuleError::Unavailable);
-    }
-    let main = MainThreadMarker::new().ok_or(ModuleError::Unavailable)?;
-    match feedback {
-        Haptic::Impact(style) => {
-            let style = match style {
-                ImpactStyle::Light => UIImpactFeedbackStyle::Light,
-                ImpactStyle::Medium => UIImpactFeedbackStyle::Medium,
-                ImpactStyle::Heavy => UIImpactFeedbackStyle::Heavy,
-                ImpactStyle::Soft => UIImpactFeedbackStyle::Soft,
-                ImpactStyle::Rigid => UIImpactFeedbackStyle::Rigid,
-            };
-            UIImpactFeedbackGenerator::initWithStyle(main.alloc(), style).impactOccurred();
-        }
-        Haptic::Notification(kind) => {
-            let kind = match kind {
-                Notification::Success => UINotificationFeedbackType::Success,
-                Notification::Warning => UINotificationFeedbackType::Warning,
-                Notification::Error => UINotificationFeedbackType::Error,
-            };
-            UINotificationFeedbackGenerator::new(main).notificationOccurred(kind);
-        }
-        Haptic::Selection => UISelectionFeedbackGenerator::new(main).selectionChanged(),
-    }
-    Ok(())
-}
-
 #[cfg(all(feature = "platform", target_os = "macos"))]
 fn play(kind: HostSurfaceKind, feedback: Haptic) -> Result<(), ModuleError> {
     use objc2::MainThreadMarker;
@@ -158,7 +121,7 @@ fn play(kind: HostSurfaceKind, feedback: Haptic) -> Result<(), ModuleError> {
     if accepted.as_bool() == Some(true) { Ok(()) } else { Err(ModuleError::ActivationRequired) }
 }
 
-#[cfg(not(all(feature = "platform", any(target_os = "ios", target_os = "macos", target_arch = "wasm32"))))]
+#[cfg(not(all(feature = "platform", any(target_os = "macos", target_arch = "wasm32"))))]
 fn play(_: HostSurfaceKind, _: Haptic) -> Result<(), ModuleError> {
     Err(ModuleError::Unavailable)
 }

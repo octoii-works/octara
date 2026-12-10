@@ -21,7 +21,6 @@ struct Header {
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Contributions {
-    ios: Apple,
     macos: Apple,
     apple: AppleFrameworks,
     web: Web,
@@ -45,7 +44,6 @@ struct AppleFrameworks {
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 struct Frameworks {
-    ios: Option<Value>,
     macos: Option<Value>,
 }
 
@@ -68,7 +66,6 @@ struct Source {
 }
 
 pub(crate) struct Merged {
-    pub ios: AppleFiles,
     pub macos: AppleFiles,
     pub frameworks: FrameworkLists,
     pub headers: BTreeMap<String, HeaderValue>,
@@ -84,7 +81,6 @@ pub(crate) struct AppleFiles {
 
 #[derive(Default, Serialize)]
 pub(crate) struct FrameworkLists {
-    pub ios: BTreeSet<String>,
     pub macos: BTreeSet<String>,
 }
 
@@ -97,8 +93,6 @@ pub(crate) enum HeaderValue {
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Platform {
-    Android,
-    Ios,
     Macos,
     Linux,
     Web,
@@ -127,7 +121,6 @@ pub(super) fn merge(app_root: &Path, paths: Vec<PathBuf>, base: &BasePaths, plat
         }
     }
 
-    let mut ios = AppleMerge::from_base(base.ios_info_plist.as_deref(), base.ios_entitlements.as_deref())?;
     let mut macos = AppleMerge::from_base(base.macos_info_plist.as_deref(), base.macos_entitlements.as_deref())?;
     let mut frameworks = FrameworkLists::default();
     let mut headers = Fields::new();
@@ -135,13 +128,9 @@ pub(super) fn merge(app_root: &Path, paths: Vec<PathBuf>, base: &BasePaths, plat
     let accepts = |candidate| platform.is_none_or(|platform| candidate == platform);
     for source in sources.values() {
         let cx = Context { source, config_path: &config_path, variables: config.modules.get(&source.id) };
-        if accepts(Platform::Ios) {
-            ios.add(&cx, "ios", &source.data.ios)?;
-            frameworks.ios.extend(cx.frameworks("ios", source.data.apple.frameworks.ios.as_ref())?);
-        }
         if accepts(Platform::Macos) {
-            macos.add(&cx, "macos", &source.data.macos)?;
-            frameworks.macos.extend(cx.frameworks("macos", source.data.apple.frameworks.macos.as_ref())?);
+            macos.add(&cx, &source.data.macos)?;
+            frameworks.macos.extend(cx.frameworks(source.data.apple.frameworks.macos.as_ref())?);
         }
         if accepts(Platform::Linux) {
             linux_portals.extend(cx.portals()?);
@@ -150,20 +139,12 @@ pub(super) fn merge(app_root: &Path, paths: Vec<PathBuf>, base: &BasePaths, plat
             cx.headers(&mut headers)?;
         }
     }
-    let scene = [("UIApplicationSupportsMultipleScenes", plist::Value::Boolean(false))].into_iter().collect();
-    let mut ios = ios.finish([
-        ("MinimumOSVersion", "18.4".into()),
-        ("CADisableMinimumFrameDurationOnPhone", plist::Value::Boolean(true)),
-        ("UIApplicationSceneManifest", plist::Value::Dictionary(scene)),
-    ]);
-    let mut macos = macos.finish([("LSMinimumSystemVersion", "15.4".into())]);
-    for (target, apple) in [(Platform::Ios, &mut ios), (Platform::Macos, &mut macos)] {
-        if accepts(target) {
-            config.schemes.apple(&mut apple.info_plist, &mut apple.entitlements).map_err(configure_error)?;
-        }
+    let mut macos = macos.finish();
+    if accepts(Platform::Macos) {
+        config.schemes.apple(&mut macos.info_plist, &mut macos.entitlements).map_err(configure_error)?;
     }
     let desktop_mime_types = config.schemes.desktop_mime_types();
-    Ok(Merged { ios, macos, frameworks, headers: take_values(headers).collect(), assets, desktop_mime_types, linux_portals })
+    Ok(Merged { macos, frameworks, headers: take_values(headers).collect(), assets, desktop_mime_types, linux_portals })
 }
 
 pub(crate) fn valid_portal(name: &str) -> bool {
@@ -271,19 +252,19 @@ impl<'a> AppleMerge<'a> {
         Ok(Self { info_plist: read_base(info_plist)?, entitlements: read_base(entitlements)? })
     }
 
-    fn add(&mut self, cx: &Context<'a>, target: &str, platform: &Apple) -> Result<(), String> {
+    fn add(&mut self, cx: &Context<'a>, macos: &Apple) -> Result<(), String> {
         for (section, table, merged) in
-            [("info_plist", &platform.info_plist, &mut self.info_plist), ("entitlements", &platform.entitlements, &mut self.entitlements)]
+            [("info_plist", &macos.info_plist, &mut self.info_plist), ("entitlements", &macos.entitlements, &mut self.entitlements)]
         {
             for (key, raw) in table {
-                let field = format!("{target}.{section}.{key}");
+                let field = format!("macos.{section}.{key}");
                 cx.plist_key(&field, key)?;
                 let value = cx.expand(&field, raw)?;
                 merge_field(merged, key.clone(), cx.plist(&field, value)?, cx.source, &field)?;
             }
         }
-        for (key, raw) in &platform.optional_entitlements {
-            let field = format!("{target}.optional_entitlements.{key}");
+        for (key, raw) in &macos.optional_entitlements {
+            let field = format!("macos.optional_entitlements.{key}");
             cx.plist_key(&field, key)?;
             if let Some(value) = cx.optional_value(&field, raw)? {
                 merge_field(&mut self.entitlements, key.clone(), cx.plist(&field, value)?, cx.source, &field)?;
@@ -292,12 +273,10 @@ impl<'a> AppleMerge<'a> {
         Ok(())
     }
 
-    fn finish(self, defaults: impl IntoIterator<Item = (&'static str, plist::Value)>) -> AppleFiles {
+    fn finish(self) -> AppleFiles {
         let mut info_plist: plist::Dictionary = take_values(self.info_plist).collect();
-        for (key, value) in defaults {
-            if !info_plist.contains_key(key) {
-                info_plist.insert(key.into(), value);
-            }
+        if !info_plist.contains_key("LSMinimumSystemVersion") {
+            info_plist.insert("LSMinimumSystemVersion".into(), "15.4".into());
         }
         info_plist.sort_keys();
         AppleFiles { info_plist, entitlements: take_values(self.entitlements).collect() }
@@ -448,17 +427,17 @@ impl<'a> Context<'a> {
         Ok(())
     }
 
-    fn frameworks(&self, target: &str, value: Option<&Value>) -> Result<Vec<String>, String> {
+    fn frameworks(&self, value: Option<&Value>) -> Result<Vec<String>, String> {
         let Some(value) = value else { return Ok(Vec::new()) };
-        let field = format!("apple.frameworks.{target}");
-        let Value::Array(items) = self.expand(&field, value)? else {
-            return Err(self.invalid(&field, "must be an array of framework names"));
+        let field = "apple.frameworks.macos";
+        let Value::Array(items) = self.expand(field, value)? else {
+            return Err(self.invalid(field, "must be an array of framework names"));
         };
         items
             .into_iter()
             .map(|item| match item {
                 Value::String(name) if valid_framework(&name) => Ok(name),
-                _ => Err(self.invalid(&field, "contains an invalid framework name")),
+                _ => Err(self.invalid(field, "contains an invalid framework name")),
             })
             .collect()
     }

@@ -2,7 +2,7 @@
 fn capture_provider() -> octara_inspect::driver::PaintedCapture {
     let mut capture = None;
     octara_inspect::driver::PaintedCapture::new(move |view, assets| {
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
+        #[cfg(target_os = "macos")]
         {
             if capture.is_none() {
                 let context = octara_render_metal::RenderDevice::system_default_frame().map_err(|error| error.to_string())?;
@@ -10,7 +10,7 @@ fn capture_provider() -> octara_inspect::driver::PaintedCapture {
             }
             capture.as_mut().unwrap().capture(view, assets).map_err(|error| error.to_string())
         }
-        #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+        #[cfg(not(target_os = "macos"))]
         {
             if capture.is_none() {
                 let context = octara_render_vulkan::RenderDevice::headless_frame().map_err(|error| error.to_string())?;

@@ -202,8 +202,8 @@ fn portal_environment_inherits_the_anchor_scope_and_cannot_reenable_it() {
     let portal = tree.test_ids("portal-env")[0];
     assert_eq!(tree.text(portal).unwrap().text.as_ref(), "anchor");
     let origins = app.runtime_mut().env_sources(window, portal).unwrap();
-    assert_eq!(origins.iter().map(|origin| origin.fields.len()).sum::<usize>(), 21);
-    for field in ["vertical_size_class", "display_fold", "host_capabilities", "host_control_metrics", "back_progress"] {
+    assert_eq!(origins.iter().map(|origin| origin.fields.len()).sum::<usize>(), 19);
+    for field in ["vertical_size_class", "host_capabilities", "host_control_metrics"] {
         assert!(origins.iter().any(|origin| origin.fields.iter().any(|name| name == field)));
     }
     assert!(
@@ -507,50 +507,27 @@ fn rich_editor_binding_settles_value_and_ranges_in_the_same_revision() {
 mod behavior;
 
 #[test]
-fn host_size_classes_override_dimensions_without_invalidating_an_unchanged_fold() {
-    use std::sync::atomic::AtomicUsize;
-
+fn explicit_size_classes_override_viewport_dimensions() {
     let (mut app, _) = app();
-    let count = Arc::new(AtomicUsize::new(0));
-    let reads = count.clone();
     let mut viewport = SurfaceViewport::new(Size::new(800.0, 450.0), 2.0);
     viewport.horizontal_size_class = Some(SizeClass::Compact);
     viewport.vertical_size_class = Some(SizeClass::Regular);
-    let id = app
-        .open_surface(SurfaceOptions { viewport: viewport.clone(), ..Default::default() }, move |build| {
+    let surface = app
+        .open_surface(SurfaceOptions { viewport: viewport.clone(), ..Default::default() }, |build| {
             let env = build.env();
-            assert_eq!(build.sample(env.size_class), SizeClass::Compact);
-            assert_eq!(build.sample(env.vertical_size_class), SizeClass::Regular);
-            vstack()
-                .child(text(move |read: &mut ReadCx<'_>| {
-                    reads.fetch_add(1, Relaxed);
-                    format!("{:?}", read.get(env.display_fold))
-                }))
-                .child(
-                    text(move |read: &mut ReadCx<'_>| format!("{:?}/{:?}", read.get(env.size_class), read.get(env.vertical_size_class)))
-                        .test_id("classes"),
-                )
+            text(move |read: &mut ReadCx<'_>| format!("{:?}/{:?}", read.get(env.size_class), read.get(env.vertical_size_class)))
+                .test_id("classes")
         })
         .unwrap();
-    let initial_reads = count.load(Relaxed);
+    let classes = |app: &App| {
+        let tree = app.surface(surface).unwrap().runtime().tree();
+        tree.text(tree.test_ids("classes")[0]).unwrap().text.clone()
+    };
+    assert_eq!(classes(&app).as_ref(), "Compact/Regular");
     viewport.horizontal_size_class = None;
     viewport.vertical_size_class = None;
-    app.dispatch(id, Input::Host(HostReply::ViewportChanged(viewport.clone()))).unwrap();
-    assert_eq!(count.load(Relaxed), initial_reads);
-    let tree = app.surface(id).unwrap().runtime().tree();
-    assert_eq!(tree.text(tree.test_ids("classes")[0]).unwrap().text.as_ref(), "Regular/Compact");
-
-    viewport.fold = Some(DisplayFold {
-        bounds: Rect::new(388.0, 0.0, 24.0, 450.0),
-        margins: InsetRect::default(),
-        state: FoldState::HalfOpened,
-        orientation: Orientation::Vertical,
-    });
-    app.dispatch(id, Input::Host(HostReply::ViewportChanged(viewport.clone()))).unwrap();
-    assert_eq!(count.load(Relaxed), initial_reads + 1);
-    viewport.size.height += 10.0;
-    app.dispatch(id, Input::Host(HostReply::ViewportChanged(viewport))).unwrap();
-    assert_eq!(count.load(Relaxed), initial_reads + 1);
+    app.dispatch(surface, Input::Host(HostReply::ViewportChanged(viewport))).unwrap();
+    assert_eq!(classes(&app).as_ref(), "Regular/Compact");
 }
 
 #[path = "cycle/appearance.rs"]

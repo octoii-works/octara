@@ -1,12 +1,12 @@
 # Octara
 
-Native, Web, and terminal UI framework in Rust with retained layout, GPU rasterization, and a shared semantic outline.
+Desktop, Web, and terminal UI framework in Rust with retained layout, GPU rasterization, and a shared semantic outline.
 
 - **Core**: `octara-core`, `octara-macros`, `octara-shader-compiler`.
 - **Rendering**: `octara-render`, `octara-render-metal`, `octara-render-vulkan`, `octara-pipeline`.
 - **UI**: `octara`, `octara-headless` (unstyled interaction), `octara-ui` (themed controls, control glyphs, `svg`, `devtools`), `octara-native` (explicit platform chrome and controls), and `octara-markdown`.
-- **Hosts**: `octara-host-native` (macOS 15.4+, iOS 18.4+, Windows 11 23H2+, Linux Wayland/X11, and Android 14+), `octara-host-web` (DOM + optional WebGPU).
-- **Capabilities**: `octara-modules` (opt-in features for `audio`, `biometrics`, `camera`, `desktop-shell`, `font-picker`, `haptics`, `keep-awake`, `location`, `media-session`, `network`, `notifications`, `picker`, `quick-look`, `release`, `screen-capture`, `secure-store`, `share`, `splash-screen`, `storage`, `store-review`, `video`, `web-browser`, `webview`).
+- **Hosts**: `octara-host-native` (macOS 15.4+, Windows 11 23H2+, and Linux Wayland/X11), `octara-host-web` (DOM + optional WebGPU).
+- **Capabilities**: `octara-modules` (opt-in features for `audio`, `biometrics`, `camera`, `desktop-shell`, `font_picker`, `haptics`, `keep_awake`, `location`, `media_session`, `network`, `notifications`, `picker`, `quick_look`, `release`, `screen_capture`, `secure-store`, `share`, `storage`, `store_review`, `video`, `web_browser`, `webview`).
 - **Terminal** adds `octara-host-tui` and `octara-tui`, including virtual logs, metrics, and an optional PTY pane.
 - **Tooling**: `octara-bridge-build`, `octara-inspect`, `octara-cli`.
 
@@ -21,7 +21,7 @@ cargo run -q -p octara-cli -- vocab BuildCx
 cargo run -q -p octara-cli -- audit --manifest-path examples/Cargo.toml --json
 ```
 
-Windows, Linux, and Android (API 34+, `arm64-v8a` primary, `x86_64` emulator opt-in) use the Vulkan 1.3 renderer; build the [Android example](examples/android/src/lib.rs) with `octara bundle android`.
+The desktop host uses Metal on macOS and Vulkan 1.3 on Windows and Linux.
 
 ## Terminal and semantic inspection
 

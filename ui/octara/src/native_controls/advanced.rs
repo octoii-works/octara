@@ -175,16 +175,6 @@ impl ControlProps for NativeTooltipProps {
 }
 
 #[derive(Clone, Debug, PartialEq, NativeProps)]
-pub struct TabAccessoryProps {
-    pub title: String,
-    pub actionable: bool,
-}
-
-impl ControlProps for TabAccessoryProps {
-    const KIND: &'static str = "octara.native.tab_accessory";
-}
-
-#[derive(Clone, Debug, PartialEq, NativeProps)]
 pub struct TitlebarAccessoryProps {
     pub title: String,
     pub actionable: bool,

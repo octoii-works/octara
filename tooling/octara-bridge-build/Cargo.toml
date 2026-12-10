@@ -1,6 +1,6 @@
 [package]
 name = "octara-bridge-build"
-description = "Build-script helpers for Octara Swift and Android platform bridges."
+description = "Build-script helpers for Octara macOS Swift platform bridges."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

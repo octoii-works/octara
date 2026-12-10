@@ -6,7 +6,7 @@ use octara_core::model::inspect::telemetry::FrameInputWork;
 use octara_core::model::interaction::input::{InteractionEvent, TimedPacket};
 use octara_core::model::scene::identity::{FrameStamp, SurfaceId};
 use octara_render::presentation::FrameProfile;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 use octara_render_metal::MetalFrameTimestamps;
 use std::time::{Duration, Instant};
 
@@ -85,7 +85,7 @@ pub(crate) fn frame_wire(
     eprintln!("{record}");
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub(crate) fn frame_stages(window: SurfaceId, stamp: FrameStamp, stages: MetalFrameTimestamps) {
     let media_time = |time: Instant| {
         stages.clock_media_s + time.saturating_duration_since(stages.clock_at).as_secs_f64()

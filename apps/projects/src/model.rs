@@ -37,7 +37,7 @@ options!(Project, 3, {
     #[default]
     Studio => ("studio", "Studio"),
     Web => ("web", "Web"),
-    Mobile => ("mobile", "Mobile"),
+    Desktop => ("desktop", "Desktop"),
 });
 
 options!(Priority, 4, {
@@ -168,7 +168,7 @@ fn seed_task(index: usize) -> Task {
     let features = match project {
         Project::Studio => &STUDIO_FEATURES,
         Project::Web => &WEB_FEATURES,
-        Project::Mobile => &MOBILE_FEATURES,
+        Project::Desktop => &DESKTOP_FEATURES,
     };
 
     // Stride through all feature/action pairs to vary consecutive task titles.
@@ -233,11 +233,11 @@ fn featured_task(id: TaskId) -> Task {
         weight: 0.625,
         comments: vec![
             "Maya · Dec 3: The first pass is ready. I moved the milestone above the activity feed because it was hard to spot.".into(),
-            "Alex · Dec 4: The order reads well on desktop. Let’s check that the milestone is still visible at iPhone width.".into(),
+            "Alex · Dec 4: The order reads well on desktop. Let’s check that the milestone is still visible in a narrow window.".into(),
         ],
         subtasks: vec![
             subtask("Agree on the information hierarchy", true),
-            subtask("Review the narrow layout with Mobile", false),
+            subtask("Review the narrow layout with Desktop", false),
             subtask("Write the empty state for a new project", false),
         ],
         ..Task::new(id, "Design the project overview".into(), Project::Studio, Priority::High, Person::Maya)
@@ -255,7 +255,7 @@ const HIGHLIGHTS: &[(&str, Project, Priority, Person, bool, &str)] = &[
     ),
     (
         "Audit task rows with VoiceOver",
-        Project::Mobile,
+        Project::Desktop,
         Priority::Urgent,
         Person::Jordan,
         false,
@@ -279,7 +279,7 @@ const HIGHLIGHTS: &[(&str, Project, Priority, Person, bool, &str)] = &[
     ),
     (
         "Resolve duplicate notification badges",
-        Project::Mobile,
+        Project::Desktop,
         Priority::High,
         Person::Alex,
         false,
@@ -302,8 +302,8 @@ const HIGHLIGHTS: &[(&str, Project, Priority, Person, bool, &str)] = &[
         "List shortcuts by action and show the correct modifier for each platform.",
     ),
     (
-        "Check the task composer on a foldable",
-        Project::Mobile,
+        "Check the task composer in a small window",
+        Project::Desktop,
         Priority::Normal,
         Person::Maya,
         false,
@@ -386,7 +386,7 @@ const WEB_FEATURES: [&str; 20] = [
     "notification center",
 ];
 
-const MOBILE_FEATURES: [&str; 20] = [
+const DESKTOP_FEATURES: [&str; 20] = [
     "quick capture sheet",
     "task detail",
     "workspace sidebar",

@@ -38,11 +38,11 @@ pub use octara_core::model::scene::custom::{
     BackdropEffect, CustomComputePass, CustomPass, CustomPassMode, ShaderArtifact, ShaderMaterial, TransitionEffect,
 };
 pub use octara_core::model::scene::geometry::{
-    Align, Axis, DisplayFold, Distribute, Edge, Edges, FoldState, InsetRect, LayoutBox, Placement, Point, Rect, Side, Size, SlotOrigin,
-    SurfaceViewport, Vec2, VirtualExtent, point,
+    Align, Axis, Distribute, Edge, Edges, LayoutBox, Placement, Point, Rect, Side, Size, SlotOrigin, SurfaceViewport, Vec2, VirtualExtent,
+    point,
 };
 pub use octara_core::model::scene::identity::LogicalGroupKey;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub use octara_core::model::scene::image::CoreVideoFrame;
 pub use octara_core::model::scene::image::{
     AssetHandle, CachePolicy, ExternalTextureHandle, ExternalTextureKind, HttpMediaEntry, ImageSource, ImageState, VideoSource,
@@ -77,9 +77,9 @@ pub use octara_core::model::surface::modal::{
 pub use octara_core::model::surface::native::{NativeSlot, TypedNativeCommand, TypedNativeEvent, TypedNativeProps};
 pub use octara_core::model::surface::print::{PrintDocument, PrintOutcome};
 pub use octara_core::model::surface::surface::{
-    BackgroundInteraction, ChromeAction, DragIndicatorVisibility, NavigationBar, NavigationBarItem, NavigationSearch, PanelSpec,
-    PopoverEdge, PopoverSpec, SheetDetent, SheetSpec, StatusBarStyle, SurfaceChrome, SurfaceChromeMetrics, SurfaceKind, TabBar, TabBarItem,
-    TaskbarProgress, TitlebarStyle, ToolbarItem, ToolbarSegment, WindowMaterial, WindowSpec, WindowTabbing, WindowToolbar,
+    BackgroundInteraction, ChromeAction, DragIndicatorVisibility, PanelSpec, PopoverEdge, PopoverSpec, SheetDetent, SheetSpec,
+    SurfaceChrome, SurfaceChromeMetrics, SurfaceKind, TaskbarProgress, TitlebarStyle, ToolbarItem, ToolbarSegment, WindowMaterial,
+    WindowSpec, WindowTabbing, WindowToolbar,
 };
 pub use octara_core::model::surface::surface::{
     SurfaceGeometry, SurfaceGeometryRequest, SurfacePresentation, SystemPreferences, UserAttention, WindowColorSpace, WindowLevel,

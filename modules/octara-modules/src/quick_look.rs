@@ -3,7 +3,7 @@
 use octara::module::{CallTicket, ModuleCall, ModuleCallCx, ModuleError, ModuleId, OctaraModule};
 use std::{any::Any, path::PathBuf};
 
-#[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 #[path = "quick_look/apple.rs"]
 mod apple;
 
@@ -45,8 +45,6 @@ fn present(_ticket: CallTicket, cx: &mut ModuleCallCx<'_>, request: Preview) -> 
         return Err(ModuleError::InvalidArgs("Quick Look requires an absolute file path".into()));
     }
     match cx.host_kind() {
-        #[cfg(all(feature = "platform", target_os = "ios"))]
-        octara::module::HostSurfaceKind::Ios => apple::present(_ticket, cx, &request.path),
         #[cfg(all(feature = "platform", target_os = "macos"))]
         octara::module::HostSurfaceKind::MacOs => apple::present(_ticket, cx, &request.path),
         _ => Err(ModuleError::Unavailable),

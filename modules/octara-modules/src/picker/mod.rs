@@ -11,7 +11,7 @@ use octara::module::{CallTicket, ModuleCall, ModuleCallCx, ModuleError, ModuleId
 #[cfg(feature = "platform")]
 use octara::module::{HostSurface, HostSurfaceKind, ModuleDispatcher};
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 #[cfg(feature = "platform")]
 mod apple;
 #[cfg(any(
@@ -24,15 +24,11 @@ mod apple;
 ))]
 #[cfg(feature = "platform")]
 mod desktop;
-#[cfg(target_os = "ios")]
-#[cfg(feature = "platform")]
-mod ios;
 #[cfg(target_os = "macos")]
 #[cfg(feature = "platform")]
 mod macos;
 #[cfg(any(
     target_os = "macos",
-    target_os = "ios",
     target_os = "windows",
     target_os = "linux",
     target_os = "freebsd",
@@ -63,7 +59,7 @@ pub struct PickFiles {
 /// A file selected by the user. A successful selection has a path, bytes, or both.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PickedFile {
-    /// A local file path when available. Imported iOS documents are temporary copies.
+    /// A local file path when available.
     pub path: Option<PathBuf>,
     pub name: String,
     /// The available MIME type hint, or an empty string if unknown.
@@ -97,8 +93,7 @@ pub struct FolderFile {
     pub file: PickedFile,
 }
 
-/// Opens a picker for a filesystem destination. On iOS the user chooses the
-/// parent folder and `name` is required. Browsers return [`ModuleError::Unavailable`].
+/// Opens a picker for a filesystem destination. Browsers return [`ModuleError::Unavailable`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PickSavePath {
     pub title: Option<String>,
@@ -106,13 +101,10 @@ pub struct PickSavePath {
     pub name: Option<String>,
 }
 
-/// A selected filesystem path. Keep this value alive while accessing a
-/// security-scoped directory or destination on iOS.
+/// A selected filesystem path.
 #[derive(Clone, Debug)]
 pub struct PickedPath {
     path: PathBuf,
-    #[cfg(all(feature = "platform", target_os = "ios"))]
-    _scope: Option<Arc<ios::SecurityScope>>,
 }
 
 impl PickedPath {
@@ -129,15 +121,11 @@ impl AsRef<Path> for PickedPath {
 
 impl From<PathBuf> for PickedPath {
     fn from(path: PathBuf) -> Self {
-        Self {
-            path,
-            #[cfg(all(feature = "platform", target_os = "ios"))]
-            _scope: None,
-        }
+        Self { path }
     }
 }
 
-/// Opens the system photo library on iOS and a media file chooser elsewhere.
+/// Opens a media file chooser.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PickMedia {
     pub kind: MediaKind,
@@ -366,8 +354,6 @@ fn start_platform(request: Request, kind: HostSurfaceKind, surface: Option<HostS
     match kind {
         #[cfg(target_os = "macos")]
         HostSurfaceKind::MacOs => macos::start(request, surface, job),
-        #[cfg(target_os = "ios")]
-        HostSurfaceKind::Ios => ios::start(request, surface, job),
         #[cfg(any(
             target_os = "windows",
             target_os = "linux",

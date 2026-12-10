@@ -1,4 +1,4 @@
-//! Retained AppKit and UIKit effects below the Metal canvas.
+//! Retained AppKit effects below the Metal canvas.
 
 mod glass;
 
@@ -248,7 +248,6 @@ impl MaskGeometry {
     }
 }
 
-#[cfg(target_os = "macos")]
 mod platform {
     use super::*;
     use block2::RcBlock;
@@ -330,87 +329,6 @@ mod platform {
 
     pub(super) fn is_flipped(container: &PlatformView) -> bool {
         container.isFlipped()
-    }
-}
-
-#[cfg(target_os = "ios")]
-mod platform {
-    use super::*;
-    use objc2::{ClassType, MainThreadOnly, define_class, msg_send, runtime::AnyClass};
-    use objc2_quartz_core::CAShapeLayer;
-    use objc2_ui_kit::{NSObjectUIAccessibility, UIBlurEffect};
-    pub(super) use objc2_ui_kit::{UIBlurEffectStyle as NativeMaterial, UIView as PlatformView, UIVisualEffectView as EffectView};
-
-    define_class!(
-        // SAFETY: UIView creates a CAShapeLayer for this main-thread mask view.
-        #[unsafe(super(PlatformView))]
-        #[thread_kind = MainThreadOnly]
-        #[name = "OctaraSurfaceMaterialMask"]
-        struct ShapeMask;
-
-        impl ShapeMask {
-            #[unsafe(method(layerClass))]
-            fn layer_class() -> &'static AnyClass {
-                CAShapeLayer::class()
-            }
-        }
-    );
-
-    pub(super) fn material(material: &SurfaceMaterial) -> NativeMaterial {
-        // UIKit uses its own system blur styles for AppKit and Windows materials.
-        match material {
-            SurfaceMaterial::Sidebar | SurfaceMaterial::MicaAlt => NativeMaterial::SystemChromeMaterial,
-            SurfaceMaterial::UnderWindow | SurfaceMaterial::Mica => NativeMaterial::SystemMaterial,
-            SurfaceMaterial::Popover => NativeMaterial::SystemThickMaterial,
-            SurfaceMaterial::Hud => NativeMaterial::SystemThickMaterialDark,
-            SurfaceMaterial::Acrylic | SurfaceMaterial::Glass { .. } => NativeMaterial::SystemThinMaterial,
-        }
-    }
-
-    pub(super) fn new_effect(material: NativeMaterial, main: MainThreadMarker) -> Retained<EffectView> {
-        let effect = UIBlurEffect::effectWithStyle(material, main);
-        let view = EffectView::initWithEffect(main.alloc::<EffectView>(), Some(&effect));
-        view.setUserInteractionEnabled(false);
-        view.setAccessibilityElementsHidden(true, main);
-        view
-    }
-
-    pub(super) fn set_material(view: &EffectView, material: NativeMaterial) {
-        let effect = UIBlurEffect::effectWithStyle(material, MainThreadMarker::from(view));
-        view.setEffect(Some(&effect));
-    }
-
-    pub(super) fn set_mask(view: &EffectView, mask: Option<(CGSize, CFRetained<CGPath>)>) {
-        let previous = view.maskView();
-        if previous.is_some() {
-            view.setMaskView(None);
-        }
-        let Some((size, path)) = mask else { return };
-        let frame = CGRect::new(CGPoint::ZERO, size);
-        let mask = previous.and_then(|mask| mask.downcast::<ShapeMask>().ok()).unwrap_or_else(|| {
-            let main = MainThreadMarker::from(view);
-            // SAFETY: UIKit initializes the view and its shape layer on the main thread.
-            unsafe { msg_send![super(main.alloc::<ShapeMask>().set_ivars(())), initWithFrame: frame] }
-        });
-        mask.setFrame(frame);
-        let layer = mask.layer().downcast::<CAShapeLayer>().expect("material mask uses a shape layer");
-        layer.setPath(Some(&path));
-        // UIKit forwards masks applied directly to the effect view to its internal views.
-        view.setMaskView(Some(&mask));
-    }
-
-    pub(super) fn place(view: &EffectView, container: &PlatformView, z: f64) {
-        if !view.superview().as_deref().is_some_and(|parent| ptr::eq(parent, container)) {
-            container.insertSubview_atIndex(view, 0);
-        }
-        let layer = view.layer();
-        if layer.zPosition() != z {
-            layer.setZPosition(z);
-        }
-    }
-
-    pub(super) fn is_flipped(_: &PlatformView) -> bool {
-        true
     }
 }
 

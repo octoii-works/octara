@@ -4,7 +4,7 @@ fn main() {
     println!("cargo::rerun-if-changed=src/shaders");
     println!("cargo::rerun-if-env-changed=GLSLANG_VALIDATOR");
     let os = env::var("CARGO_CFG_TARGET_OS").expect("Cargo target OS");
-    if !matches!(os.as_str(), "linux" | "windows" | "android") {
+    if !matches!(os.as_str(), "linux" | "windows") {
         return;
     }
     let compiler = env::var_os("GLSLANG_VALIDATOR").unwrap_or_else(|| "glslangValidator".into());

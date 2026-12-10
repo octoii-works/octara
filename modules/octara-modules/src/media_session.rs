@@ -5,21 +5,12 @@ use std::{any::Any, cell::Cell, future::pending, rc::Rc};
 use crate::platform::lease::Restore;
 #[cfg(all(
     feature = "platform",
-    any(
-        target_os = "macos",
-        target_os = "ios",
-        target_os = "linux",
-        target_os = "windows",
-        target_os = "android",
-        all(target_arch = "wasm32", target_os = "unknown")
-    )
+    any(target_os = "macos", target_os = "linux", target_os = "windows", all(target_arch = "wasm32", target_os = "unknown"))
 ))]
 use octara::module::HostSurfaceKind;
 use octara::module::{CallTicket, ModuleCall, ModuleCallCx, ModuleError, ModuleEvent, ModuleId, OctaraModule};
 
-#[cfg(all(feature = "platform", target_os = "android"))]
-mod android;
-#[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 mod apple;
 #[cfg(all(feature = "platform", target_os = "linux"))]
 mod linux;
@@ -196,16 +187,12 @@ impl Session {
 
 fn start(cx: &ModuleCallCx<'_>) -> Result<Backend, ModuleError> {
     match cx.host_kind() {
-        #[cfg(all(feature = "platform", target_os = "ios"))]
-        HostSurfaceKind::Ios => apple::start(cx.dispatcher()),
         #[cfg(all(feature = "platform", target_os = "macos"))]
         HostSurfaceKind::MacOs => apple::start(cx.dispatcher()),
         #[cfg(all(feature = "platform", target_arch = "wasm32", target_os = "unknown"))]
         HostSurfaceKind::Web => web::start(cx.dispatcher()),
         #[cfg(all(feature = "platform", target_os = "windows"))]
         HostSurfaceKind::Windows => windows::start(cx),
-        #[cfg(all(feature = "platform", target_os = "android"))]
-        HostSurfaceKind::Android => android::start(cx),
         _ => Err(ModuleError::Unavailable),
     }
 }

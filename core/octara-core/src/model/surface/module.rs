@@ -114,8 +114,6 @@ pub enum HostLifecycleEvent {
     },
     SceneWillConnect,
     SceneDidDisconnect,
-    /// The OS reported that the user took a screenshot.
-    ScreenshotTaken,
     MemoryPressure(crate::model::inspect::memory::MemoryPressure),
     AppLaunched {
         files: Vec<PathBuf>,

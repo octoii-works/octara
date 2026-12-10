@@ -63,7 +63,7 @@ type Published = RwLock<(Arc<Site>, Option<Arc<Site>>)>;
 
 fn build(target: &Target, locked: bool) -> Result<Site, String> {
     let dir = stage_dir(target)?;
-    let merged = modules::for_dev(target, "wasm32-unknown-unknown", locked, dir.path(), process::output)?;
+    let merged = modules::for_web_dev(target, locked, dir.path(), process::output)?;
     harness::build_dev_for(target, locked, DevPlatform::Web, None, process::lock, process::output, |artifact| {
         let output = process::output(
             Command::new("wasm-bindgen")

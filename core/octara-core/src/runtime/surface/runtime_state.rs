@@ -117,7 +117,6 @@ impl SurfaceRuntime {
             keyboard_open: false,
             scroll_engine: ScrollEngine::default(),
             text: TextInteraction::default(),
-            back: None,
             edit: None,
         }
     }
@@ -157,10 +156,6 @@ impl SurfaceRuntime {
     pub fn transaction_count(&self) -> u64 {
         self.transaction_count
     }
-    pub fn back_target(&self) -> Option<TargetGuard> {
-        self.named_command("navigation.back").map(|(node, _)| self.tree.guard(node))
-    }
-
     pub(crate) fn named_command(&self, name: &str) -> Option<(NodeId, HandlerId)> {
         let command = |node| {
             let (_, handler) = self.tree.commands(node)?.commands.iter().find(|(candidate, _)| candidate.as_ref() == name)?;

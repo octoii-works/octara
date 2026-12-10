@@ -1,10 +1,6 @@
 //! Retained Liquid Glass views and per-surface native groups.
 
-#[cfg(target_os = "macos")]
 #[path = "glass/appkit.rs"]
-mod native;
-#[cfg(target_os = "ios")]
-#[path = "glass/uikit.rs"]
 mod native;
 
 use super::{Geometry, MaskGeometry, PlatformView, platform};

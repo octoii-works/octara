@@ -1,6 +1,6 @@
 # Build interfaces with Octara
 
-Octara composes views with ordinary Rust functions. The app owns reactive state and the window tree. The host projects the tree into a native window or the browser DOM. The Apple deployment baselines are macOS 15.4 and iOS 18.4. `cargo test -p octara-cli --doc` compiles and runs the Rust examples marked for doctesting.
+Octara composes views with ordinary Rust functions. The app owns reactive state and the window tree. The host projects the tree into a native window or the browser DOM. The macOS deployment baseline is 15.4. `cargo test -p octara-cli --doc` compiles and runs the Rust examples marked for doctesting.
 
 ## Declare windows and interactions
 
@@ -84,7 +84,7 @@ fn panhstack() -> El {
 }
 ```
 
-The desktop executable calls `octara_host_native::run_app(startup())`. It uses AppKit on macOS and selects Wayland or X11 on Linux. The iOS host uses UIKit. For a fresh browser session, call `octara_host_web::WebApp::launch(root, startup(), None)` and keep the returned `WebApp` alive. Each `WebApp` owns one browser mount.
+The desktop executable calls `octara_host_native::run_app(startup())`. It uses AppKit on macOS, Win32 on Windows, and Wayland or X11 on Linux. For a fresh browser session, call `octara_host_web::WebApp::launch(root, startup(), None)` and keep the returned `WebApp` alive. Each `WebApp` owns one browser mount.
 
 Declare a drop target with `El::on_file_drop`. Its handler receives `WriteCx` and a borrowed slice of `DroppedFile` values. Native hosts provide local paths, and browsers provide file display names.
 
@@ -126,7 +126,7 @@ Assign a stable, unique `persistence_key` to each window whose geometry should b
 
 On macOS, `TitlebarStyle::HiddenInset` extends content into the native title bar, and `BuildCx::window_chrome()` reports the title bar height and the space taken by the traffic light buttons. Mark a draggable area with `window_drag_region(true)`. Double-clicking it toggles maximization. Buttons, inputs, and other controls within the area handle their own clicks and focus. `WindowMaterial::Vibrancy` uses AppKit to apply a system material to transparent areas. Other hosts use the window capabilities available on their platform.
 
-Set `SurfacePresentation::level` to `WindowLevel::Floating` or `WindowLevel::AlwaysOnTop` to request above-normal stacking on macOS or X11. Set `SurfaceOptions::non_activating_panel` to create an AppKit `NSPanel` that can take keyboard focus without activating the app. On iOS, set `SurfacePresentation::status_bar` to `StatusBarStyle::Light`, `Dark`, or `Hidden`. `Auto` chooses a contrasting foreground based on the window theme. Bind these presentation values with `SurfaceDefinition::level_with` and `status_bar_with`, or update them in a handler with `WriteCx::set_window_level` and `set_window_status_bar`.
+Set `SurfacePresentation::level` to `WindowLevel::Floating` or `WindowLevel::AlwaysOnTop` to request above-normal stacking on macOS or X11. Set `SurfaceOptions::non_activating_panel` to create an AppKit `NSPanel` that can take keyboard focus without activating the app. Bind the level with `SurfaceDefinition::level_with` or update it with `WriteCx::set_window_level`.
 
 ```rust
 use octara::prelude::*;
@@ -165,7 +165,7 @@ fn workspace() -> SurfaceDefinition {
 
 Use `octara::module` for typed platform calls via `octara-modules` (enabling only the features you need, such as `webview`, `video`, `picker`, `haptics`, `notifications`, `desktop-shell`, or `release`), then register them with `AppDefinition::with_module`. For headless tests, register each module’s pure-Rust `mock()` backend. Disabling default features turns off the platform backends. Enabled capabilities can still bring in platform dependencies.
 
-Register WebView with `.with_module(octara_modules::webview::module())`. Apple hosts use WKWebView, and the browser uses a sandboxed iframe. macOS uses an underlay by default so Octara popups can receive clicks above the WebView. iOS defaults to an overlay. Within a window, use `octara_modules::webview::send` and a mounted WebView’s `test_id` to send typed commands, and use `on_typed_native` to receive `WebViewEvent`. The Apple backend lets trusted documents call the app through Promise-based RPC. Use `WebViewProps::html` for app-owned documents and `trust_origin` to specify which external origins can use the bridge.
+Register WebView with `.with_module(octara_modules::webview::module())`. Apple hosts use WKWebView, and the browser uses a sandboxed iframe. macOS uses an underlay by default so Octara popups can receive clicks above the WebView. Within a window, use `octara_modules::webview::send` and a mounted WebView’s `test_id` to send typed commands, and use `on_typed_native` to receive `WebViewEvent`. The Apple backend lets trusted documents call the app through Promise-based RPC. Use `WebViewProps::html` for app-owned documents and `trust_origin` to specify which external origins can use the bridge.
 
 On Apple platforms, native views sit beneath the Metal surface. The renderer opens a cutout at each mounted view's paint position so an Octara popup can appear above the live view. The host uses the completed GPU frame to route input through uncovered cutouts.
 
@@ -199,9 +199,9 @@ let app = AppDefinition::new()
 
 Register `octara_modules::video::module()` to enable playback in `video(VideoSource)` and Markdown video blocks. If playback is unavailable, the view shows the authored poster. Register `octara_modules::picker::module()` for file and folder selection. From a user gesture, use `WriteCx::call_module` with `PickFiles`, `PickFolder`, or `PickSavePath`. Browsers can return file contents and names, and native hosts can return paths. The app chooses the picker to invoke from a `file_dropzone` click handler. Register `octara_modules::haptics::module()` and use `WriteCx::notify_module` to request haptic feedback.
 
-For packaging, Octara reads plist, entitlement, framework, and Web header contributions from the enabled features in `octara-modules/manifests/`. Custom modules declare contributions in a schema-v1 `octara-module.toml` at the package root. Put required template variables in `octara.toml` beside the app package’s `Cargo.toml`. Run `octara modules merge` with a new output directory to collect and merge contributions from the app’s resolved Cargo dependencies. When packaging an existing app, pass its base files with `--ios-info-plist`, `--ios-entitlements`, `--macos-info-plist`, or `--macos-entitlements` to retain metadata such as bundle identifiers. Generated plists default to macOS 15.4 and iOS 18.4 when no minimum version is supplied.
+For packaging, Octara reads plist, entitlement, framework, and Web header contributions from the enabled features in `octara-modules/manifests/`. Custom modules declare contributions in a schema-v1 `octara-module.toml` at the package root. Put required template variables in `octara.toml` beside the app package’s `Cargo.toml`. Run `octara modules merge` with a new output directory to collect and merge contributions from the app’s resolved Cargo dependencies. When packaging an existing app, pass its base files with `--macos-info-plist`, or `--macos-entitlements` to retain metadata such as bundle identifiers. Generated plists default to macOS 15.4 when no minimum version is supplied.
 
-Set `MACOSX_DEPLOYMENT_TARGET=15.4` or `IPHONEOS_DEPLOYMENT_TARGET=18.4` for direct Cargo builds targeting the corresponding Apple platform.
+Set `MACOSX_DEPLOYMENT_TARGET=15.4` for direct Cargo builds targeting macOS.
 
 ```toml
 [modules."octara.picker"]
@@ -402,7 +402,7 @@ Use `.on_gesture(|write, event| ...)` to receive pinch, rotation, long press, an
 
 Set `.scroll_dismisses_keyboard(ScrollDismissesKeyboard::Immediately)` to dismiss the active soft keyboard when a touch drag starts scrolling. `Interactively` dismisses it after a downward drag, and `Never` is the default. Use `.observe_scroll_state(signal)` to read the scroll position, overscroll, velocity, and activity. Overscroll is a two-dimensional displacement in logical pixels. It is negative before the start of either axis and settles to zero after release.
 
-Set `.keyboard_type(...)`, `.return_key(...)`, `.content_type(...)`, `.autocapitalize(...)`, and `.autocorrect(...)` on `TextInput` to configure the native iOS keyboard and browser input attributes. Continue validating the submitted value in the app.
+Set `.keyboard_type(...)`, `.return_key(...)`, `.content_type(...)`, `.autocapitalize(...)`, and `.autocorrect(...)` on `TextInput` to configure browser input attributes. Continue validating the submitted value in the app.
 
 Pair `TextInput::submit_on_enter()` with `on_submit(...)` to submit on Enter. Use `observe_composition` to track whether the editor has marked text. Native hosts give keys to an active input method during composition. Focused `on_key` handlers and shortcuts can consume non-composing keys before default editing. When implementing a host adapter, send `octara::EditorEvent::{Edit, Select, Command, KeyIntercept}` with the active session and expected revision. Use `EditorCommand` for semantic actions such as deleting a word or extending a selection.
 
@@ -418,9 +418,7 @@ Pass `ImageSource::File(path.into())` to `image_source` for an app-authorized lo
 
 ## Verify native frame pacing and scroll rendering
 
-The native host uses direct Metal on macOS and iOS and `wgpu` on Linux. Enable the native host’s `wgpu` feature to select that backend on Apple. macOS uses a Core Video display link for interactive frames and an AppKit display link for low-rate and idle work. iOS uses `CADisplayLink`. Input can update the next frame while the current frame is on the GPU. Octara presents completed frames in order and uses transactional presentation to synchronize native view placements with rendered content. The clock pauses when the window settles.
-
-The iOS output of `octara modules merge` enables ProMotion through `CADisableMinimumFrameDurationOnPhone` by default and preserves an explicit app value. The display and system determine the available refresh rate.
+The native host uses Metal on macOS and Vulkan on Windows and Linux. macOS uses a Core Video display link for interactive frames and an AppKit display link for low-rate and idle work. Input can update the next frame while the current frame is on the GPU. Octara presents completed frames in order and uses transactional presentation to synchronize native view placements with rendered content. The clock pauses when the window settles.
 
 Native scrollports retain the layout, text, and drawing data of unchanged children. Compatible GPU frames update the spatial offsets and reuse their instance buffers. For a small changed region in a compatible frame, the renderer redraws that region in a persistent backing texture before presenting the complete image. The semantic outline is built when a client requests it.
 
@@ -538,7 +536,7 @@ Look up runtime diagnostics through `octara::diagnostics` or with `octara explai
 
 ## Configure development and test builds
 
-Run `octara dev -p my-app` to rebuild on source changes and relaunch the desktop app. The running window stays active during the build. Use `--web` to build with `wasm-bindgen` and serve a local browser preview, or `--ios` to relaunch on a booted iOS Simulator. Give windows a `persistence_key` and give scrollports and focusable nodes a unique `id` or `test_id` to restore them across development restarts. Editor selection restores only when the editor is eligible and the saved offsets fit the new value.
+Run `octara dev -p my-app` to rebuild on source changes and relaunch the desktop app. The running window stays active during the build. Use `--web` to build with `wasm-bindgen` and serve a local browser preview. Give windows a `persistence_key` and give scrollports and focusable nodes a unique `id` or `test_id` to restore them across development restarts. Editor selection restores only when the editor is eligible and the saved offsets fit the new value.
 
 In a native development session, send `inspect_devtools` to the Inspector socket with `octara run --connect SOCKET --json`. The receipt includes boxes, GPU primitive pages, damage, frame stages, and the reactive graph. The optional native HUD uses the same request. Activate it with Cmd+Shift+D on macOS or Ctrl+Shift+D on Linux, and use **Detach** to inspect in a companion window.
 
@@ -552,7 +550,7 @@ Send an empty `tokens` object to restore the authored theme. A layout patch take
 
 ### Package a release build
 
-Run `octara bundle macos`, `octara bundle ios`, `octara bundle linux`, or `octara bundle web` from the app project. Use `-p` to select the app in a workspace. The bundle command builds the declared entry, merges metadata for modules in its target dependency graph, and writes to a new directory. Use `--out-dir` to choose the destination.
+Run `octara bundle macos`, `octara bundle linux`, or `octara bundle web` from the app project. Use `-p` to select the app in a workspace. The bundle command builds the declared entry, merges metadata for modules in its target dependency graph, and writes to a new directory. Use `--out-dir` to choose the destination.
 
 Place `octara.toml` alongside the app's `Cargo.toml` to customize the package. Paths are relative to the app. Omitted application fields use Cargo package defaults.
 
@@ -572,11 +570,11 @@ pwa = true
 
 Set `bin = "my-app-desktop"` under `[application]` to package that Cargo binary directly. This mode uses the package's own `main` and does not require a library startup entry. A Web binary must export a `wasm-bindgen` `mount(element)` function that returns an object with a `free()` method for the bundle's page lifecycle.
 
-For a generated runner, set `shell_hook = "my_app::hooks::create"` under `[application]` to pass the result of a public zero-argument factory to `run_app_with_hook` on macOS, iOS, and Linux. The factory returns a `ShellHook + 'static`. Web uses the library startup entry as usual. Choose either `bin` or `shell_hook`.
+For a generated runner, set `shell_hook = "my_app::hooks::create"` under `[application]` to pass the result of a public zero-argument factory to `run_app_with_hook` on macOS, Windows, and Linux. The factory returns a `ShellHook + 'static`. Web uses the library startup entry as usual. Choose either `bin` or `shell_hook`.
 
-On macOS, use `octara run ios --simulator` to build, install, and launch on a Simulator. A physical device needs an iOS signing identity and provisioning profile in `[ios]`. Apple bundles accept additional `metallibs` and optional signing settings. Linux uses `dpkg-deb` or `appimagetool` according to the `format` setting. Web bundling uses `wasm-bindgen`, optimizes with `wasm-opt` when available, and writes `web-headers.json` for the hosting service.
+macOS bundles accept additional `metallibs` and optional signing settings. Linux uses `dpkg-deb` or `appimagetool` according to the `format` setting. Web bundling uses `wasm-bindgen`, optimizes with `wasm-opt` when available, and writes `web-headers.json` for the hosting service.
 
-Put a shared `PrivacyInfo.xcprivacy` beside the app's `Cargo.toml`, or set `privacy_manifest` under `[ios]` or `[macos]` to use a platform-specific file. When no project manifest applies, Octara bundles its default required-reason declarations.
+Put a shared `PrivacyInfo.xcprivacy` beside the app's `Cargo.toml`, or set `privacy_manifest` under `[macos]` to use a platform-specific file. When no project manifest applies, Octara bundles its default required-reason declarations.
 
 ### Capture and replay a reproduction
 

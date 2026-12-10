@@ -1,4 +1,4 @@
-#![cfg(any(target_os = "macos", target_os = "ios"))]
+#![cfg(target_os = "macos")]
 
 use octara_render::frame::{assets::FrameAssets, *};
 use octara_render_metal::{MetalFrameSession, RenderDevice};

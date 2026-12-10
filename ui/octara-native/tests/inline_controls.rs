@@ -27,8 +27,6 @@ use octara::native_controls::{
 
 #[path = "inline_controls/structured.rs"]
 mod structured;
-#[path = "inline_controls/text_area.rs"]
-mod text_area;
 const SLIDER: &str = "octara.native.slider";
 const SEGMENTED: &str = "octara.native.segmented";
 const SPINNER: &str = "octara.native.spinner";
@@ -314,7 +312,7 @@ fn painted_controls_keep_semantics_and_render_a_complete_software_frame() {
     driver
         .app_mut()
         .runtime_mut()
-        .set_host_capabilities(HostCapabilities::for_surface(HostSurfaceKind::Android), Default::default())
+        .set_host_capabilities(HostCapabilities { look: PlatformLook::Material, ..HostCapabilities::default() }, Default::default())
         .unwrap();
     assert_eq!(tree(&driver, window).native_nodes().count(), 0);
     assert_ne!(after, capture(&mut driver));

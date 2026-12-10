@@ -73,19 +73,19 @@ impl SurfaceSession {
 }
 
 pub(crate) fn create_render_surface(window: &dyn OsWindow, device: &Arc<RenderDevice>) -> Result<RenderSurface, String> {
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(target_os = "macos")]
     {
         let (display, handle) = window.raw_handles()?;
         // SAFETY: The owner keeps the native handles alive until GPU work is drained.
         unsafe { device.create_surface_from_window(display, handle) }
     }
-    #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+    #[cfg(not(target_os = "macos"))]
     {
         device.create_surface(create_physical_surface(window)?).map_err(|error| error.to_string())
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+#[cfg(not(target_os = "macos"))]
 pub(crate) fn create_physical_surface(window: &dyn OsWindow) -> Result<octara_render_vulkan::Surface, String> {
     let (display, handle) = window.raw_handles()?;
     // SAFETY: The shell installs the surface before the owner is released and drains GPU work on close.

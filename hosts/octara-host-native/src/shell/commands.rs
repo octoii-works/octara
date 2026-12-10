@@ -40,22 +40,9 @@ impl Shell {
         if let Some(chrome) = window.chrome_host() {
             chrome.apply_window_chrome(&options.chrome);
         }
-        window.apply_presentation(
-            &presentation.title,
-            presentation.theme.scheme,
-            presentation.material,
-            presentation.status_bar,
-            presentation.level,
-        );
+        window.apply_presentation(&presentation.title, presentation.theme.scheme, presentation.material, presentation.level);
         let surface = self.attach_render_surface(window.as_ref())?;
         let mut host = SurfaceSession::new(id, (&options.kind).into(), window, surface, transparent, options.color_space);
-        #[cfg(target_os = "android")]
-        if let Some(presentation) = self.suspended_surfaces.remove(&id) {
-            host.resume_presentation(presentation);
-            self.app
-                .runtime_mut()
-                .with_host_engine_mut::<octara_pipeline::SceneProjector, _>(id, |_, engine| engine.replay_native_mounts());
-        }
         host.initial_fullscreen = initial_fullscreen;
         if host.externally_paced() {
             host.os.show();
@@ -68,8 +55,6 @@ impl Shell {
 
     pub(super) fn detach_window(&mut self, id: SurfaceId) -> Result<(), String> {
         self.pending_windows.remove(&id);
-        #[cfg(target_os = "android")]
-        self.suspended_surfaces.remove(&id);
         self.app.runtime_mut().clear_module_native_surface(id);
         if let Some(host) = self.windows.remove(&id) {
             // Submitted commands can still refer to this window's surface. Retain it until
@@ -78,21 +63,6 @@ impl Shell {
             self.retired.last_mut().expect("retiring window").retire();
             self.lifecycle(HostLifecycleEvent::WindowDetached { window: id })?;
         }
-        Ok(())
-    }
-
-    #[cfg(target_os = "android")]
-    pub(super) fn suspend_window_surface(&mut self, id: SurfaceId) -> Result<(), String> {
-        let Some(presentation) = self.windows.get(&id).map(SurfaceSession::replacement_presentation) else { return Ok(()) };
-        self.detach_window(id)?;
-        if self.app.runtime().surface(id).is_some() {
-            self.suspended_surfaces.insert(id, presentation);
-            self.pending_windows.insert(id);
-        }
-        if let (Some(device), Some(generation)) = (&self.device, &self.device_generation) {
-            device.drain(generation);
-        }
-        self.retired.clear();
         Ok(())
     }
 
@@ -113,8 +83,6 @@ impl Shell {
                 HostCommand::CloseSurface(id) => {
                     self.detach_window(id)?;
                     self.presented_surfaces.remove(&id);
-                    #[cfg(target_os = "android")]
-                    self.suspended_surfaces.remove(&id);
                     os.retire_surface(id);
                 }
                 HostCommand::UpdateSurfaceChrome(update) => self.apply_surface_chrome(os, update)?,
@@ -144,9 +112,9 @@ impl Shell {
         match update {
             SurfaceChromeUpdate::Menus(menus) => os.set_menus(&menus),
             SurfaceChromeUpdate::AppBadge(badge) => os.set_app_badge(badge.as_deref()),
-            SurfaceChromeUpdate::Presentation { window, title, color_scheme, material, status_bar, level } => {
+            SurfaceChromeUpdate::Presentation { window, title, color_scheme, material, level } => {
                 if let Some(host) = self.windows.get_mut(&window) {
-                    host.os.apply_presentation(&title, color_scheme, material, status_bar, level);
+                    host.os.apply_presentation(&title, color_scheme, material, level);
                 }
             }
             SurfaceChromeUpdate::Controls { window, chrome } => {
@@ -299,7 +267,6 @@ impl Shell {
             }
             if active || runtime.in_live_resize() {
                 let viewport_changed = viewport_changed || runtime.in_live_resize() != active;
-                let keyboard_open = host.os.scene().is_some_and(|scene| scene.keyboard_open());
                 let inputs = [
                     geometry_changed.then_some(HostReply::GeometryChanged(geometry)),
                     viewport_changed.then_some(HostReply::LiveResize { viewport, active }),
@@ -312,7 +279,6 @@ impl Shell {
                 // together so native resize cannot publish an intermediate layout.
                 self.flush_frame_input(None)?;
                 let time = self.input_time();
-                self.app.runtime_mut().set_keyboard_open(window, keyboard_open);
                 let inputs = inputs.into_iter().flatten().map(Input::Host);
                 if let Some(hook) = &mut self.hook {
                     for input in inputs.clone() {
@@ -320,7 +286,7 @@ impl Shell {
                     }
                 }
                 let inputs = inputs.map(|input| TimedPacket::at(input, None));
-                return match tracing::dispatch_frame_inputs(&mut self.app, &mut self.hook, window, inputs, time, Some(keyboard_open)) {
+                return match tracing::dispatch_frame_inputs(&mut self.app, &mut self.hook, window, inputs, time) {
                     Ok(_) | Err(AppError::UnknownSurface(_)) => Ok(()),
                     Err(error) => Err(error.to_string()),
                 };
@@ -375,9 +341,6 @@ impl Shell {
                 }
             }
             let mut input = Vec::new();
-            if let Some(scene) = host.os.scene() {
-                scene.drain_scene_events(&mut input);
-            }
             host.os.text_input().drain_text_input(&mut input);
             upcoming.extend(input.into_iter().map(|input| HostEvent { window: host.id, input }));
         }

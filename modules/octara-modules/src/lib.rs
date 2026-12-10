@@ -30,7 +30,6 @@ pub mod picker;
     feature = "media_session",
     feature = "quick_look",
     feature = "screen_capture",
-    feature = "splash_screen",
     feature = "web_browser"
 ))]
 mod platform;
@@ -44,8 +43,6 @@ pub mod screen_capture;
 pub mod secure_store;
 #[cfg(feature = "share")]
 pub mod share;
-#[cfg(feature = "splash_screen")]
-pub mod splash_screen;
 #[cfg(feature = "storage")]
 pub mod storage;
 #[cfg(feature = "store_review")]

@@ -38,16 +38,11 @@ fn typography_roles_pair_size_height_weight_and_tracking() {
     let theme = Theme::default();
     use Font::*;
     let roles = [Caption, Subheadline, Body, Headline, Title3, Title2, Title1, LargeTitle];
-    let expected = if cfg!(target_os = "ios") {
-        [(12., 16.), (15., 20.), (17., 22.), (17., 22.), (20., 25.), (22., 28.), (28., 34.), (34., 41.)]
-    } else {
-        [(11., 14.), (12., 16.), (13., 18.), (13., 18.), (15., 20.), (17., 22.), (22., 28.), (26., 32.)]
-    };
+    let expected = [(11., 14.), (12., 16.), (13., 18.), (13., 18.), (15., 20.), (17., 22.), (22., 28.), (26., 32.)];
     let metrics = roles.map(|role| theme.text_scale_of(role));
     assert_eq!(metrics.map(|metric| (metric.size, metric.line_height)), expected);
     assert_eq!(Headline.default_weight(), Weight::Semibold);
-    let body_tracking = if cfg!(target_os = "ios") { -0.020 } else { -0.004 };
-    assert_eq!(metrics.map(|metric| metric.tracking), [0.006, 0.0, body_tracking, -0.006, -0.010, -0.014, -0.018, -0.022]);
+    assert_eq!(metrics.map(|metric| metric.tracking), [0.006, 0.0, -0.004, -0.006, -0.010, -0.014, -0.018, -0.022]);
 
     let cells = Theme::terminal(ColorScheme::Light);
     assert_eq!(roles.map(|role| cells.text_scale_of(role)), [TextScale::new(1.0, 1.0); 8]);

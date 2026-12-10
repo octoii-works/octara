@@ -104,19 +104,12 @@ pub struct SurfacePresentation {
     pub title: Arc<str>,
     pub theme: Theme,
     pub material: WindowMaterial,
-    pub status_bar: StatusBarStyle,
     pub level: WindowLevel,
 }
 
 impl Default for SurfacePresentation {
     fn default() -> Self {
-        Self {
-            title: "Octara".into(),
-            theme: Theme::default(),
-            material: WindowMaterial::default(),
-            status_bar: StatusBarStyle::default(),
-            level: WindowLevel::default(),
-        }
+        Self { title: "Octara".into(), theme: Theme::default(), material: WindowMaterial::default(), level: WindowLevel::default() }
     }
 }
 
@@ -186,18 +179,6 @@ pub enum WindowMaterial {
     Platform(super::material::SurfaceMaterial),
 }
 
-/// Appearance of the iOS status bar's foreground content.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum StatusBarStyle {
-    /// Choose a contrasting foreground from the window theme's color scheme.
-    #[default]
-    Auto,
-    Light,
-    Dark,
-    Hidden,
-}
-
 /// Chrome occupied within the content area, measured in logical pixels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SurfaceChromeMetrics {
@@ -205,8 +186,6 @@ pub struct SurfaceChromeMetrics {
     pub traffic_light_rect: Option<Rect>,
     pub leading_inset: f32,
     pub trailing_inset: f32,
-    pub navigation_bar_height: f32,
-    pub tab_bar_height: f32,
 }
 
 /// The native chrome declared by the application for one window.
@@ -214,8 +193,6 @@ pub struct SurfaceChromeMetrics {
 pub struct SurfaceChrome {
     pub taskbar_progress: Option<TaskbarProgress>,
     pub toolbar: Option<WindowToolbar>,
-    pub nav_bar: Option<NavigationBar>,
-    pub tab_bar: Option<TabBar>,
     pub represented_url: Option<String>,
     pub document_edited: bool,
     pub tabbing: WindowTabbing,
@@ -301,53 +278,6 @@ pub enum ChromeAction {
     ToolbarMenu { id: String, item: String },
     ToolbarSearch { id: String, text: String },
     ToolbarSegment { id: String, selected: usize },
-    NavigationButton { id: String },
-    NavigationMenu { id: String, item: String },
-    NavigationSearch { id: String, text: String },
-    TabSelected { id: String },
-}
-
-/// The native navigation controls over the window's content canvas.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct NavigationBar {
-    pub title: String,
-    pub subtitle: Option<String>,
-    pub leading: Vec<NavigationBarItem>,
-    pub trailing: Vec<NavigationBarItem>,
-    pub search: Option<NavigationSearch>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct NavigationBarItem {
-    pub id: String,
-    pub label: String,
-    pub icon: Option<Icon>,
-    pub menu: Option<Menu>,
-    pub enabled: bool,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct NavigationSearch {
-    pub id: String,
-    pub placeholder: String,
-    pub text: String,
-}
-
-/// A controlled native bar for selecting a section.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct TabBar {
-    pub items: Vec<TabBarItem>,
-    pub selected: Option<String>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct TabBarItem {
-    pub id: String,
-    pub label: String,
-    pub icon: Option<Icon>,
-    pub selected_icon: Option<Icon>,
-    pub badge: Option<String>,
-    pub enabled: bool,
 }
 
 /// A presentation surface and its relationship with other surfaces.

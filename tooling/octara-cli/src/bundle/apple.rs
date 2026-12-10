@@ -1,10 +1,9 @@
-//! Build and stage native Apple application bundles.
+//! Build and stage macOS application bundles.
 
-mod deploy;
 mod icons;
 mod signing;
 
-use super::{Config, Context, Target, configured_file, require_artifact, stage_file, tool};
+use super::{Context, configured_file, require_artifact, stage_file, tool};
 use crate::{
     app_package::{copy_file, invalid},
     modules::{BasePaths, write_plist},
@@ -17,8 +16,6 @@ use std::{
     process::Command,
 };
 
-pub(crate) use deploy::run_ios;
-
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Macos {
@@ -30,88 +27,15 @@ pub(crate) struct Macos {
     notary_profile: Option<String>,
 }
 
-#[derive(Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-pub(crate) struct Ios {
-    info_plist: Option<PathBuf>,
-    entitlements: Option<PathBuf>,
-    privacy_manifest: Option<PathBuf>,
-    metallibs: Vec<PathBuf>,
-    signing_identity: Option<String>,
-    provisioning_profile: Option<PathBuf>,
-}
-
-pub(super) fn bases(config: &Config, app_root: &Path, target: Target) -> Result<BasePaths, String> {
-    let resolve = |path: Option<&Path>| path.map(|path| configured_file(app_root, path)).transpose();
-    Ok(match target {
-        Target::Macos => BasePaths {
-            macos_info_plist: resolve(config.macos.info_plist.as_deref())?,
-            macos_entitlements: resolve(config.macos.entitlements.as_deref())?,
-            ..BasePaths::default()
-        },
-        Target::Ios | Target::IosSimulator => BasePaths {
-            ios_info_plist: resolve(config.ios.info_plist.as_deref())?,
-            ios_entitlements: resolve(config.ios.entitlements.as_deref())?,
-            ..BasePaths::default()
-        },
-        Target::Android | Target::Linux | Target::Web => BasePaths::default(),
-    })
-}
-
-pub(super) fn target(target: Target) -> Result<&'static str, String> {
-    require_macos()?;
-    Ok(match target {
-        Target::Macos => "aarch64-apple-darwin",
-        Target::Ios => "aarch64-apple-ios",
-        Target::IosSimulator if cfg!(target_arch = "aarch64") => "aarch64-apple-ios-sim",
-        Target::IosSimulator => "x86_64-apple-ios",
-        _ => unreachable!("expected an Apple packaging target"),
-    })
-}
-
-fn require_macos() -> Result<(), String> {
-    if cfg!(target_os = "macos") { Ok(()) } else { Err("Apple bundling and deployment require macOS with Xcode".into()) }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Platform {
-    Macos,
-    Ios,
-    Simulator,
-}
-
-impl Platform {
-    fn from_target(target: Target) -> Self {
-        match target {
-            Target::Macos => Self::Macos,
-            Target::Ios => Self::Ios,
-            Target::IosSimulator => Self::Simulator,
-            _ => unreachable!("expected an Apple packaging target"),
-        }
+impl Macos {
+    pub(super) fn bases(&self, app_root: &Path) -> Result<BasePaths, String> {
+        let resolve = |path: Option<&Path>| path.map(|path| configured_file(app_root, path)).transpose();
+        Ok(BasePaths { macos_info_plist: resolve(self.info_plist.as_deref())?, macos_entitlements: resolve(self.entitlements.as_deref())? })
     }
+}
 
-    fn sdk(self) -> &'static str {
-        match self {
-            Self::Macos => "macosx",
-            Self::Ios => "iphoneos",
-            Self::Simulator => "iphonesimulator",
-        }
-    }
-
-    fn supported_platform(self) -> &'static str {
-        match self {
-            Self::Macos => "MacOSX",
-            Self::Ios => "iPhoneOS",
-            Self::Simulator => "iPhoneSimulator",
-        }
-    }
-
-    fn minimum(self) -> (&'static str, &'static str) {
-        match self {
-            Self::Macos => ("LSMinimumSystemVersion", "15.4"),
-            Self::Ios | Self::Simulator => ("MinimumOSVersion", "18.4"),
-        }
-    }
+pub(super) fn target() -> Result<&'static str, String> {
+    if cfg!(target_os = "macos") { Ok("aarch64-apple-darwin") } else { Err("macOS bundling requires macOS with Xcode".into()) }
 }
 
 struct Layout {
@@ -122,18 +46,14 @@ struct Layout {
 }
 
 impl Layout {
-    fn new(output: &Path, package: &str, platform: Platform) -> Self {
+    fn new(output: &Path, package: &str) -> Self {
         let app = output.join(format!("{package}.app"));
-        if platform == Platform::Macos {
-            let contents = app.join("Contents");
-            Self {
-                app,
-                executable: contents.join("MacOS").join(package),
-                plist: contents.join("Info.plist"),
-                resources: contents.join("Resources"),
-            }
-        } else {
-            Self { executable: app.join(package), plist: app.join("Info.plist"), resources: app.clone(), app }
+        let contents = app.join("Contents");
+        Self {
+            app,
+            executable: contents.join("MacOS").join(package),
+            plist: contents.join("Info.plist"),
+            resources: contents.join("Resources"),
         }
     }
 
@@ -143,39 +63,30 @@ impl Layout {
     }
 }
 
-pub(super) fn package(cx: &Context<'_>, target: Target) -> Result<(), String> {
-    let platform = Platform::from_target(target);
-    let (merged, frameworks, metallibs, privacy_manifest) = if platform == Platform::Macos {
-        (&cx.merged.macos, &cx.merged.frameworks.macos, &cx.config.macos.metallibs, cx.config.macos.privacy_manifest.as_deref())
-    } else {
-        (&cx.merged.ios, &cx.merged.frameworks.ios, &cx.config.ios.metallibs, cx.config.ios.privacy_manifest.as_deref())
-    };
+pub(super) fn package(cx: &Context<'_>) -> Result<(), String> {
+    let config = &cx.config.macos;
+    let merged = &cx.merged.macos;
     let mut info = merged.info_plist.clone();
-    let minimum = minimum_os(&info, platform)?.to_owned();
-    bundle_info(&mut info, cx, platform)?;
-    signing::validate(cx, platform)?;
+    let minimum = minimum_os(&info)?.to_owned();
+    bundle_info(&mut info, cx)?;
+    signing::validate(config)?;
 
-    let layout = Layout::new(cx.output, &cx.app.package, platform);
+    let layout = Layout::new(cx.output, &cx.app.package);
     layout.create().map_err(|error| path_error(&layout.app, error))?;
-    cx.build(cx.triple, Some(&minimum), frameworks.iter().map(String::as_str), &layout.executable)?;
+    cx.build(Some(&minimum), cx.merged.frameworks.macos.iter().map(String::as_str), &layout.executable)?;
     cx.assets(&layout.resources)?;
-    stage_libraries(cx, metallibs, &layout.resources)?;
+    stage_libraries(cx, &config.metallibs, &layout.resources)?;
     if let Some(icon) = &cx.config.application.icon {
-        icons::compile(cx, &cx.path(icon)?, &layout.resources, platform, &minimum, &mut info)?;
+        icons::compile(cx, &cx.path(icon)?, &layout.resources, &minimum, &mut info)?;
     }
-    stage_privacy_manifest(cx, privacy_manifest, &layout.resources)?;
+    stage_privacy_manifest(cx, config.privacy_manifest.as_deref(), &layout.resources)?;
     info.sort_keys();
-    let bundle_id = info.get("CFBundleIdentifier").and_then(Value::as_string).expect("bundle identifier was validated").to_owned();
     write_plist(&layout.plist, info).map_err(|error| path_error(&layout.plist, error))?;
-    signing::sign(cx, platform, &layout.app, &bundle_id, merged.entitlements.clone())?;
-    match platform {
-        Platform::Macos => disk_image(cx, &layout.app),
-        Platform::Ios => ipa(cx, &layout.app),
-        Platform::Simulator => Ok(()),
-    }
+    signing::sign(cx, &layout.app, merged.entitlements.clone())?;
+    disk_image(cx, &layout.app)
 }
 
-fn bundle_info(info: &mut Dictionary, cx: &Context<'_>, platform: Platform) -> Result<(), String> {
+fn bundle_info(info: &mut Dictionary, cx: &Context<'_>) -> Result<(), String> {
     let app = &cx.config.application;
     let version = app.version.split(['-', '+', '~']).next().unwrap_or(&app.version);
     if ["CFBundleShortVersionString", "CFBundleVersion"].into_iter().any(|key| !info.contains_key(key)) && version_tuple(version).is_none()
@@ -201,54 +112,8 @@ fn bundle_info(info: &mut Dictionary, cx: &Context<'_>, platform: Platform) -> R
     }
     info.insert("CFBundleExecutable".into(), cx.app.package.as_str().into());
     info.insert("CFBundlePackageType".into(), "APPL".into());
-    info.insert("CFBundleSupportedPlatforms".into(), Value::Array(vec![platform.supported_platform().into()]));
-    if platform != Platform::Macos {
-        if !info.get("UIApplicationSceneManifest").is_some_and(|value| value.as_dictionary().is_some()) {
-            return Err(invalid("UIApplicationSceneManifest must be a dictionary").to_string());
-        }
-        if !info.get("CADisableMinimumFrameDurationOnPhone").is_some_and(|value| value.as_boolean().is_some()) {
-            return Err(invalid("CADisableMinimumFrameDurationOnPhone must be a boolean").to_string());
-        }
-        info.insert("LSRequiresIPhoneOS".into(), true.into());
-        if !info.contains_key("UIDeviceFamily") {
-            info.insert("UIDeviceFamily".into(), Value::Array(vec![1_i64.into(), 2_i64.into()]));
-        }
-        let ipad_orientations = "UISupportedInterfaceOrientations~ipad";
-        if ios_devices(info)?.contains(&"ipad")
-            && info.get("UIRequiresFullScreen").and_then(Value::as_boolean) != Some(true)
-            && !info.contains_key(ipad_orientations)
-        {
-            let orientations = [
-                "UIInterfaceOrientationPortrait",
-                "UIInterfaceOrientationPortraitUpsideDown",
-                "UIInterfaceOrientationLandscapeLeft",
-                "UIInterfaceOrientationLandscapeRight",
-            ];
-            info.insert(ipad_orientations.into(), Value::Array(orientations.into_iter().map(Value::from).collect()));
-        }
-        if !info.contains_key("UILaunchScreen") && !info.contains_key("UILaunchStoryboardName") {
-            info.insert("UILaunchScreen".into(), Value::Dictionary(Dictionary::new()));
-        }
-    }
+    info.insert("CFBundleSupportedPlatforms".into(), Value::Array(vec!["MacOSX".into()]));
     Ok(())
-}
-
-fn ios_devices(info: &Dictionary) -> Result<Vec<&'static str>, String> {
-    let invalid_family = || invalid("UIDeviceFamily must list supported iPhones (1) or iPads (2)").to_string();
-    let families =
-        info.get("UIDeviceFamily").and_then(Value::as_array).filter(|families| !families.is_empty()).ok_or_else(invalid_family)?;
-    let mut devices = Vec::new();
-    for family in families {
-        let device = match family.as_signed_integer() {
-            Some(1) => "iphone",
-            Some(2) => "ipad",
-            _ => return Err(invalid_family()),
-        };
-        if !devices.contains(&device) {
-            devices.push(device);
-        }
-    }
-    Ok(devices)
 }
 
 fn version_tuple(text: &str) -> Option<[u32; 3]> {
@@ -264,8 +129,8 @@ fn version_tuple(text: &str) -> Option<[u32; 3]> {
     if components.next().is_some() { None } else { Some(version) }
 }
 
-fn minimum_os(info: &Dictionary, platform: Platform) -> Result<&str, String> {
-    let (key, floor) = platform.minimum();
+fn minimum_os(info: &Dictionary) -> Result<&str, String> {
+    let (key, floor) = ("LSMinimumSystemVersion", "15.4");
     let floor_version = version_tuple(floor).expect("the supported OS floor has a numeric version");
     if let Some(value) = info.get(key).and_then(Value::as_string)
         && version_tuple(value).is_some_and(|version| version >= floor_version)
@@ -319,47 +184,26 @@ fn stage_privacy_manifest(cx: &Context<'_>, configured: Option<&Path>, resources
     write_plist(&destination, manifest).map_err(|error| path_error(&destination, error))
 }
 
-fn archive_app(app: &Path, folder: &Path, archive: impl FnOnce() -> Result<(), String>) -> Result<(), String> {
-    fs::create_dir(folder).map_err(|error| path_error(folder, error))?;
-    let staged = folder.join(app.file_name().expect("the app has a bundle name"));
-    fs::rename(app, &staged).map_err(|error| path_error(app, error))?;
-    archive()?;
-    fs::rename(&staged, app).map_err(|error| path_error(app, error))
-}
-
 fn disk_image(cx: &Context<'_>, app: &Path) -> Result<(), String> {
     let folder = cx.work.join("disk-image");
     let image = cx.output.join(format!("{}.dmg", cx.app.package));
-    archive_app(app, &folder, || {
-        #[cfg(target_os = "macos")]
-        std::os::unix::fs::symlink("/Applications", folder.join("Applications")).map_err(|error| path_error(&folder, error))?;
-        tool(
-            Command::new("hdiutil")
-                .args(["create", "-quiet", "-format", "UDZO", "-fs", "HFS+", "-volname"])
-                .arg(&cx.config.application.name)
-                .arg("-srcfolder")
-                .arg(&folder)
-                .arg(&image),
-            "install macOS disk image utilities",
-        )
-    })?;
+    fs::create_dir(&folder).map_err(|error| path_error(&folder, error))?;
+    let staged = folder.join(app.file_name().expect("the app has a bundle name"));
+    fs::rename(app, &staged).map_err(|error| path_error(app, error))?;
+    #[cfg(target_os = "macos")]
+    std::os::unix::fs::symlink("/Applications", folder.join("Applications")).map_err(|error| path_error(&folder, error))?;
+    tool(
+        Command::new("hdiutil")
+            .args(["create", "-quiet", "-format", "UDZO", "-fs", "HFS+", "-volname"])
+            .arg(&cx.config.application.name)
+            .arg("-srcfolder")
+            .arg(&folder)
+            .arg(&image),
+        "install macOS disk image utilities",
+    )?;
+    fs::rename(&staged, app).map_err(|error| path_error(app, error))?;
     require_artifact(&image)?;
     signing::notarize(&cx.config.macos, &image)
-}
-
-fn ipa(cx: &Context<'_>, app: &Path) -> Result<(), String> {
-    let payload = cx.work.join("Payload");
-    let archive = cx.output.join(format!("{}.ipa", cx.app.package));
-    archive_app(app, &payload, || {
-        tool(Command::new("ditto").args(["-c", "-k", "--keepParent", "--norsrc"]).arg(&payload).arg(&archive), "install macOS ditto")
-    })?;
-    require_artifact(&archive)
-}
-
-pub(crate) fn simctl(action: &str) -> Command {
-    let mut command = Command::new("xcrun");
-    command.args(["simctl", action]);
-    command
 }
 
 fn path_error(path: &Path, error: impl std::fmt::Display) -> String {
@@ -371,16 +215,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn apple_minimums_preserve_newer_versions_and_reject_older_or_invalid_ones() {
-        let version = |key: &str, value: &str| [(key, Value::from(value))].into_iter().collect::<Dictionary>();
-        for (key, platform, older, floor, newer) in [
-            ("LSMinimumSystemVersion", Platform::Macos, "15.3.10", "15.4", "15.10"),
-            ("MinimumOSVersion", Platform::Ios, "18.3.10", "18.4", "19.0.1"),
-        ] {
-            assert!(minimum_os(&version(key, older), platform).is_err());
-            assert_eq!(minimum_os(&version(key, floor), platform).unwrap(), floor);
-            assert_eq!(minimum_os(&version(key, newer), platform).unwrap(), newer);
-            assert!(minimum_os(&version(key, "18.4beta"), platform).is_err());
-        }
+    fn macos_minimum_preserves_newer_versions_and_rejects_older_or_invalid_ones() {
+        let plist = |value: &str| [("LSMinimumSystemVersion", Value::from(value))].into_iter().collect::<Dictionary>();
+        assert!(minimum_os(&plist("15.3.10")).is_err());
+        assert_eq!(minimum_os(&plist("15.4")).unwrap(), "15.4");
+        assert_eq!(minimum_os(&plist("15.10")).unwrap(), "15.10");
+        assert!(minimum_os(&plist("15.4beta")).is_err());
     }
 }

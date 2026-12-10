@@ -18,57 +18,16 @@ use crate::platform::{
 #[link(name = "AuthenticationServices", kind = "framework")]
 unsafe extern "C" {}
 
-#[cfg(target_os = "ios")]
-#[link(name = "SafariServices", kind = "framework")]
-unsafe extern "C" {}
-
 fn ns_url(url: &url::Url) -> Result<Retained<NSURL>, ModuleError> {
     NSURL::URLWithString(&NSString::from_str(url.as_str())).ok_or_else(|| ModuleError::InvalidArgs("invalid web URL".into()))
 }
 
-#[cfg(target_os = "macos")]
 pub(super) fn open_external(cx: &mut ModuleCallCx<'_>, url: &url::Url) -> Result<(), ModuleError> {
     let url = ns_url(url)?;
     if !objc2_app_kit::NSWorkspace::sharedWorkspace().openURL(&url) {
         return Err(ModuleError::Unavailable);
     }
     cx.reply::<super::Open>(Ok(super::OpenOutcome::Opened))
-}
-
-#[cfg(target_os = "ios")]
-define_class!(
-    #[unsafe(super(NSObject))]
-    #[thread_kind = MainThreadOnly]
-    #[name = "OctaraModuleSafariDelegate"]
-    #[ivars = Completion<super::OpenOutcome>]
-    struct SafariDelegate;
-
-    impl SafariDelegate {
-        #[unsafe(method(safariViewControllerDidFinish:))]
-        fn finished(&self, _: &objc2_ui_kit::UIViewController) {
-            self.ivars().finish(Ok(super::OpenOutcome::Dismissed));
-        }
-    }
-);
-
-#[cfg(target_os = "ios")]
-pub(super) fn open(ticket: CallTicket, cx: &mut ModuleCallCx<'_>, url: &url::Url) -> Result<(), ModuleError> {
-    let (mtm, presenter) = crate::platform::apple::presenter(cx)?;
-    let class = AnyClass::get(c"SFSafariViewController").ok_or(ModuleError::Unavailable)?;
-    let url = ns_url(url)?;
-    let (complete, receive) = Completion::channel();
-    let delegate = mtm.alloc::<SafariDelegate>().set_ivars(complete);
-    // SAFETY: The available SafariServices class is a UIKit view controller.
-    // It weakly references the delegate, which the request guard holds.
-    let (controller, delegate): (Retained<objc2_ui_kit::UIViewController>, Retained<SafariDelegate>) = unsafe {
-        let delegate: Retained<SafariDelegate> = msg_send![super(delegate), init];
-        let allocated: Allocated<objc2_ui_kit::UIViewController> = msg_send![class, alloc];
-        let controller: Retained<objc2_ui_kit::UIViewController> = msg_send![allocated, initWithURL: &*url];
-        let _: () = msg_send![&*controller, setDelegate: &*delegate];
-        (controller, delegate)
-    };
-    let restore = crate::platform::apple::present(&presenter, controller, delegate);
-    completion::wait::<super::Open>(cx, ticket, receive, restore)
 }
 
 define_class!(
@@ -87,20 +46,11 @@ define_class!(
 );
 
 fn anchor(cx: &ModuleCallCx<'_>) -> Result<Retained<AnyObject>, ModuleError> {
-    match cx.surface().and_then(|surface| surface.raw_native()) {
-        #[cfg(target_os = "macos")]
-        Some(RawNativeSurface::AppKit { ns_window, .. }) => {
-            // SAFETY: The live NSWindow is retained here on the AppKit thread.
-            unsafe { Retained::retain(ns_window.cast::<AnyObject>().as_ptr()) }.ok_or(ModuleError::Unavailable)
-        }
-        #[cfg(target_os = "ios")]
-        Some(RawNativeSurface::UiKit { ui_view_controller, .. }) => {
-            // SAFETY: The host lends its controller on the UIKit thread.
-            let controller: &objc2_ui_kit::UIViewController = unsafe { ui_view_controller.cast().as_ref() };
-            controller.view().and_then(|view| view.window()).map(Into::into).ok_or(ModuleError::Unavailable)
-        }
-        _ => Err(ModuleError::Unavailable),
-    }
+    let Some(RawNativeSurface::AppKit { ns_window, .. }) = cx.surface().and_then(|surface| surface.raw_native()) else {
+        return Err(ModuleError::Unavailable);
+    };
+    // SAFETY: The live NSWindow is retained here on the AppKit thread.
+    unsafe { Retained::retain(ns_window.cast::<AnyObject>().as_ptr()) }.ok_or(ModuleError::Unavailable)
 }
 
 pub(super) fn authenticate(

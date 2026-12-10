@@ -3,8 +3,7 @@
 use octara::prelude::*;
 use octara_inspect::{AgentCommand, AgentRequest, HeadlessDriver, protocol::SoftwareCaptureOutcome};
 use octara_native::{
-    CalendarDay, CalendarSelectionMode, calendar_view, control_group, gauge, picker_view, tab_accessory, text_area, titlebar_accessory,
-    tooltip,
+    CalendarDay, CalendarSelectionMode, calendar_view, control_group, gauge, picker_view, text_area, titlebar_accessory, tooltip,
 };
 
 #[test]
@@ -30,7 +29,6 @@ fn advanced_controls_paint_repeatable_software_frames() {
                 .child(calendar_view(start, days).selection_mode(CalendarSelectionMode::Range))
                 .child(text_area(note).accessory(true))
                 .child(tooltip("Status explanation").trigger(hstack().child(text("Status"))))
-                .child(tab_accessory("Now playing").on_action(|_| {}))
                 .child(titlebar_accessory("Titlebar status"))
         })
         .unwrap();

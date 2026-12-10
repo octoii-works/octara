@@ -75,11 +75,6 @@ fn rotates_and_mirrors_all_exif_orientations() {
         let output = rasterize(&image, 3, 2, orientation).unwrap();
         assert_eq!(output.size(), if orientation <= 4 { (3, 2) } else { (2, 3) });
         assert_eq!(output.frame().rgba.as_ref(), indices.map(|index| colors[index]).as_flattened(), "orientation {orientation}");
-        #[cfg(target_os = "ios")]
-        {
-            let png = encode_oriented_png(&image, orientation).unwrap();
-            assert_eq!(decode(&png).unwrap().frame(), output.frame());
-        }
     }
 }
 

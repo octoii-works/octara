@@ -12,7 +12,7 @@ fn native_sheets_close_from_the_surface_and_with_their_authoring_scope() {
         .app_mut()
         .runtime_mut()
         .set_host_capabilities(
-            HostCapabilities { native_sheet: true, ..HostCapabilities::for_surface(HostSurfaceKind::Ios) },
+            HostCapabilities { native_sheet: true, ..HostCapabilities::for_surface(HostSurfaceKind::MacOs) },
             Default::default(),
         )
         .unwrap();

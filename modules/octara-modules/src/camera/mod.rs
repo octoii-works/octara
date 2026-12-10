@@ -13,7 +13,7 @@ use octara::module::{
 };
 use octara::{ImageSource, ReadSignal, Signal};
 
-#[cfg_attr(all(feature = "platform", any(target_os = "macos", target_os = "ios")), path = "apple.rs")]
+#[cfg_attr(all(feature = "platform", target_os = "macos"), path = "apple.rs")]
 #[cfg_attr(all(feature = "platform", target_os = "linux"), path = "linux.rs")]
 #[cfg_attr(all(feature = "platform", target_arch = "wasm32", target_os = "unknown"), path = "web.rs")]
 mod platform;
@@ -222,10 +222,7 @@ impl Feed {
         })
     }
 
-    #[cfg(all(
-        feature = "platform",
-        any(target_os = "macos", target_os = "ios", target_os = "linux", all(target_arch = "wasm32", target_os = "unknown"))
-    ))]
+    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "linux", all(target_arch = "wasm32", target_os = "unknown"))))]
     fn is_current(&self, id: PreviewId) -> bool {
         let feed = self.0.lock().expect("camera feed");
         matches!(feed.status.preview, PreviewState::Starting(active) | PreviewState::Streaming { id: active, .. } if active == id)

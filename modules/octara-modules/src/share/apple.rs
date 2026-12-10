@@ -15,9 +15,6 @@ use octara::module::{CallTicket, ModuleCallCx, ModuleDispatcher, ModuleError};
 
 use super::{PresentShare, Result, ShareFile, ShareOutcome, SharePayload};
 
-#[cfg(target_os = "ios")]
-mod ios;
-#[cfg(target_os = "macos")]
 mod macos;
 
 #[derive(Default)]
@@ -34,9 +31,6 @@ impl Share {
         let mtm = MainThreadMarker::new().ok_or(ModuleError::Unavailable)?;
         let raw = cx.surface().and_then(|surface| surface.raw_native()).ok_or(ModuleError::Unavailable)?;
         let completion = Completion { ticket, dispatcher: cx.dispatcher(), finished: Arc::new(AtomicBool::new(false)) };
-        #[cfg(target_os = "ios")]
-        let dismiss = ios::present(mtm, raw, payload, completion.clone())?;
-        #[cfg(target_os = "macos")]
         let dismiss = macos::present(mtm, raw, payload, completion.clone())?;
         self.pending = Some(Pending { completion, dismiss: Some(dismiss) });
         Ok(())

@@ -33,10 +33,10 @@ octara-render.workspace = true
 png.workspace = true
 serde_json.workspace = true
 
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dev-dependencies]
+[target.'cfg(target_os = "macos")'.dev-dependencies]
 octara-render-metal.workspace = true
 
-[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "android"))'.dev-dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dev-dependencies]
 octara-render-vulkan.workspace = true
 
 [[test]]

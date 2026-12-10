@@ -17,14 +17,12 @@ pub(crate) enum Action {
     /// Stage application assets, platform metadata, a framework list, and Web headers.
     ///
     /// Reads variables from [modules."module.id"] in octara.toml beside the app's Cargo.toml.
-    /// For [ios.optional_entitlements] and [macos.optional_entitlements], modules use a
-    /// whole ${variable} for the value. The key is omitted when the variable is absent.
+    /// Values in [macos.optional_entitlements] must be a whole ${variable}.
+    /// The key is omitted when the variable is absent.
     /// Optional base files must contain plist dictionaries. The command writes
     /// XML plists. Identical values for a key are kept once. Different values
     /// for the same key cause a conflict.
-    /// Missing minimum OS versions default to iOS 18.4 and macOS 15.4.
-    /// The iOS plist enables ProMotion unless the app supplies an explicit setting.
-    /// The iOS plist also opts into UIKit scenes unless the app supplies a scene manifest.
+    /// The minimum macOS version defaults to 15.4.
     /// Optional [assets] directories and [schemes] declarations come from octara.toml.
     /// Relative base paths are resolved from the current directory.
     Merge {
@@ -40,12 +38,6 @@ pub(crate) enum Action {
 
 #[derive(clap::Args, Default)]
 pub(crate) struct BasePaths {
-    /// The app's base iOS Info.plist.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) ios_info_plist: Option<PathBuf>,
-    /// The app's base iOS entitlements plist.
-    #[arg(long, value_name = "PATH")]
-    pub(crate) ios_entitlements: Option<PathBuf>,
     /// The app's base macOS Info.plist.
     #[arg(long, value_name = "PATH")]
     pub(crate) macos_info_plist: Option<PathBuf>,
@@ -66,14 +58,20 @@ impl Action {
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-pub(crate) fn for_dev(
+pub(crate) fn for_web_dev(
     target: &octara_cli::harness::Target,
-    platform: &str,
     locked: bool,
     destination: &Path,
     output: impl FnMut(&mut std::process::Command) -> io::Result<std::process::Output>,
 ) -> Result<Merged, String> {
-    let packages = project::target_dependencies(&target.package, &target.manifest_dir, &target.manifest_path, platform, locked, output)?;
+    let packages = project::target_dependencies(
+        &target.package,
+        &target.manifest_dir,
+        &target.manifest_path,
+        "wasm32-unknown-unknown",
+        locked,
+        output,
+    )?;
     let merged = manifest::merge(&target.manifest_dir, packages, &BasePaths::default(), None)?;
     let destination = destination.canonicalize().map_err(|error| format!("{}: {error}", destination.display()))?;
     merged.assets.require_destination(&destination).map_err(|error| error.to_string())?;
@@ -118,13 +116,10 @@ fn write_output(out: &Path, merged: manifest::Merged) -> io::Result<()> {
     merged.assets.require_destination(&parent.canonicalize()?.join(name))?;
     let stage = tempfile::tempdir_in(parent)?;
     let directory = stage.path().join("metadata");
-    for (name, apple) in [("ios", merged.ios), ("macos", merged.macos)] {
-        let platform = directory.join(name);
-        fs::create_dir_all(&platform)?;
-        for (file, value) in [("Info.plist", apple.info_plist), ("Module.entitlements", apple.entitlements)] {
-            write_plist(&platform.join(file), value)?;
-        }
-    }
+    let macos = directory.join("macos");
+    fs::create_dir_all(&macos)?;
+    write_plist(&macos.join("Info.plist"), merged.macos.info_plist)?;
+    write_plist(&macos.join("Module.entitlements"), merged.macos.entitlements)?;
     for (path, source) in merged.assets.files {
         copy_file(&source, &directory.join(path))?;
     }

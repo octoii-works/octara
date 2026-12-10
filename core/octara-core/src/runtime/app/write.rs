@@ -12,7 +12,7 @@ use crate::model::surface::modal::{
 };
 use crate::model::surface::native::TypedNativeCommand;
 use crate::model::surface::print::{PrintDocument, PrintOutcome};
-use crate::model::surface::surface::{StatusBarStyle, SurfaceChrome, WindowMaterial};
+use crate::model::surface::surface::{SurfaceChrome, WindowMaterial};
 use crate::model::surface::surface::{SurfaceGeometryRequest, SurfacePresentation, UserAttention, WindowLevel};
 use crate::model::theme::{Color, Theme};
 use crate::runtime::cx::WriteCx;
@@ -69,11 +69,6 @@ impl WriteCx<'_> {
 
     pub fn set_window_material(&mut self, material: WindowMaterial) {
         self.update_window_presentation(PresentationUpdate::Material(material));
-    }
-
-    /// Set the iOS status bar style for the current window.
-    pub fn set_window_status_bar(&mut self, status_bar: StatusBarStyle) {
-        self.update_window_presentation(PresentationUpdate::StatusBar(status_bar));
     }
 
     /// Set the desktop stacking priority of the current window.

@@ -2,7 +2,7 @@
 
 use super::{AppError, AppRuntime, Routed};
 use crate::model::inspect::telemetry::CpuTimer;
-use crate::model::interaction::input::{BackPhase, KeyEvent};
+use crate::model::interaction::input::KeyEvent;
 use crate::model::scene::geometry::Vec2;
 use crate::model::scene::identity::{NativeId, SurfaceId};
 use crate::model::surface::host::{HostCommand, HostReply, SurfaceChromeUpdate};
@@ -262,44 +262,6 @@ impl AppRuntime {
     pub(super) fn invoke_command(&mut self, id: SurfaceId, name: &str) -> bool {
         let handler = self.windows.get(&id).and_then(|window| window.named_command(name));
         handler.is_some_and(|(_, handler)| self.invoke(id, handler, HandlerEvent::Command(name)).consumed)
-    }
-
-    pub(super) fn back_gesture(&mut self, id: SurfaceId, token: u64, phase: BackPhase) -> bool {
-        let state = self.windows.get_mut(&id).expect("known window");
-        let candidate = state.named_command("navigation.back").map(|(_, handler)| (token, handler));
-        match phase {
-            BackPhase::Started => {
-                state.back = candidate;
-                self.world.write(state.scope, Some(id)).set_if_changed(state.env.back_progress, candidate.map(|_| 0.0));
-                candidate.is_some()
-            }
-            BackPhase::Progress(progress) => {
-                if !progress.is_finite() || candidate.is_none() || state.back != candidate {
-                    return false;
-                }
-                self.world.write(state.scope, Some(id)).set_if_changed(state.env.back_progress, Some(progress.clamp(0.0, 1.0)));
-                true
-            }
-            BackPhase::Cancelled => {
-                if state.back.is_some_and(|(id, _)| id == token) {
-                    state.back = None;
-                    self.world.write(state.scope, Some(id)).set_if_changed(state.env.back_progress, None);
-                    true
-                } else {
-                    false
-                }
-            }
-            BackPhase::Completed => {
-                if state.back.is_none_or(|(id, _)| id != token) {
-                    return false;
-                }
-                let started = state.back.take();
-                self.world.write(state.scope, Some(id)).set_if_changed(state.env.back_progress, None);
-                candidate
-                    .filter(|candidate| started == Some(*candidate))
-                    .is_some_and(|(_, handler)| self.invoke(id, handler, HandlerEvent::Command("navigation.back")).consumed)
-            }
-        }
     }
 
     pub(super) fn drain_commands(&mut self, routed: &mut VecDeque<Routed>) {

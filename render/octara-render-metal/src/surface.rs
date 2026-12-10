@@ -3,7 +3,6 @@
 mod drawable;
 pub use drawable::{MetalDrawableTarget, MetalFrameReport, MetalFrameTimestamps};
 
-#[cfg(not(all(target_os = "ios", target_abi = "sim")))]
 use crate::SubmitBackend;
 use crate::{
     MappedMetalFrame, MappedMetalFrameWriter, MetalFrameSession, RenderDevice,
@@ -54,11 +53,8 @@ impl RenderDevice {
     ) -> Result<RenderSurface, String> {
         let _main = MainThreadMarker::new().ok_or("Metal windows must be bound on the main thread")?;
         let view = match (display, window) {
-            #[cfg(target_os = "macos")]
             (RawDisplayHandle::AppKit(_), RawWindowHandle::AppKit(window)) => window.ns_view,
-            #[cfg(target_os = "ios")]
-            (RawDisplayHandle::UiKit(_), RawWindowHandle::UiKit(window)) => window.ui_view,
-            _ => return Err("Metal requires an Apple view".into()),
+            _ => return Err("Metal requires an AppKit view".into()),
         };
         // SAFETY: Both view types expose the layer selector, and the caller keeps the view alive on the main thread.
         let layer: Option<Retained<AnyObject>> = unsafe { msg_send![view.cast::<AnyObject>().as_ref(), layer] };
@@ -261,11 +257,8 @@ impl RenderSurface {
         if slot.as_ref().is_none_or(|window| !Arc::ptr_eq(&window.generation, generation)) {
             let mut state = MetalFrameSession::new(context.clone()).map_err(|error| GpuError::Encode(error.to_string()))?;
             state.set_pressure(self.pressure.get());
-            #[cfg(not(all(target_os = "ios", target_abi = "sim")))]
             let drawable_residency =
                 (context.submit_backend() == SubmitBackend::Metal4).then(|| SharedResidency::new(&self.layer.residencySet()));
-            #[cfg(all(target_os = "ios", target_abi = "sim"))]
-            let drawable_residency = None;
             *slot = Some(Window { generation: generation.clone(), state, progress: ProgressPool::default(), drawable_residency });
         }
         let window = slot.as_mut().expect("Metal direct frame state");
@@ -288,17 +281,6 @@ impl RenderSurface {
         let progress = window.progress.acquire(stamp);
         target.recorded(progress.clone());
         Ok(DrawnFrame { target, stamp, profile, progress })
-    }
-
-    #[cfg(target_os = "ios")]
-    #[doc(hidden)]
-    pub fn finish_previous_frame(&self) -> Result<(), crate::MetalError> {
-        if let Some(window) = self.window.borrow_mut().as_mut()
-            && !window.state.ready_for_frame()
-        {
-            window.state.wait_for_frame()?;
-        }
-        Ok(())
     }
 
     pub fn poll_completion(&self) {

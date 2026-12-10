@@ -120,10 +120,7 @@ impl<'window> FrameEncoder for Metal4Frame<'window> {
     }
 
     fn use_residency(&self, residency: &ResidencySetRef) {
-        #[cfg(not(all(target_os = "ios", target_abi = "sim")))]
         self.slot.command.useResidencySet(residency);
-        #[cfg(all(target_os = "ios", target_abi = "sim"))]
-        let _ = residency;
     }
 
     fn wait_event(&self, event: &Event, value: u64) {

@@ -1,4 +1,4 @@
-//! WKWebView common to AppKit and UIKit.
+//! WKWebView on AppKit.
 
 use crate::webview::protocol::{INLINE_ORIGIN, INLINE_SCHEME, RpcCall, canonical_origin};
 use crate::webview::{
@@ -16,7 +16,7 @@ use objc2_foundation::{
 };
 use objc2_web_kit::{
     WKContentWorld, WKFindConfiguration, WKFindResult, WKFrameInfo, WKUserContentController, WKUserScript, WKUserScriptInjectionTime,
-    WKWebViewConfiguration,
+    WKWebView, WKWebViewConfiguration,
 };
 use octara::module::{ModuleError, NativeViewEmitter};
 use serde_json::{Value, json};
@@ -35,13 +35,6 @@ mod platform;
 mod store;
 use delegate::{DelegateState, WebDelegate};
 pub(super) use platform::Instance;
-
-#[cfg(target_os = "ios")]
-mod ios;
-#[cfg(target_os = "ios")]
-use ios::WKWebView;
-#[cfg(target_os = "macos")]
-use objc2_web_kit::WKWebView;
 
 const OBSERVED: [&str; 5] = ["URL", "title", "loading", "canGoBack", "canGoForward"];
 

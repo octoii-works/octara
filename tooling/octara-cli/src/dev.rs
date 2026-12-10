@@ -1,12 +1,11 @@
 //! Rebuild a Cargo application and relaunch it with explicit persisted state.
 
-mod ios;
 mod process;
 mod sources;
 mod web;
 
 use crate::{
-    AppArgs, launch, modules,
+    AppArgs, launch,
     receipt::{Receipt, digest},
 };
 use octara_cli::{
@@ -16,7 +15,7 @@ use octara_cli::{
 use octara_inspect::{AgentCommand, AgentReceipt, AgentRequest, protocol::BuildIdentity};
 use std::{
     fs, io,
-    os::unix::{fs::PermissionsExt, process::ExitStatusExt},
+    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Command, ExitCode, ExitStatus},
     thread,
@@ -26,17 +25,16 @@ use std::{
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(3);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 
-pub(crate) fn run(app: &AppArgs, locked: bool, web: bool, ios: bool) -> Result<ExitCode, String> {
+pub(crate) fn run(app: &AppArgs, locked: bool, web: bool) -> Result<ExitCode, String> {
     process::install_signal_handlers().map_err(|error| format!("handling interrupt signals: {error}"))?;
-    let result = if web { web::run(app, locked) } else { run_session(app, locked, ios) };
+    let result = if web { web::run(app, locked) } else { run_session(app, locked) };
     if let Some(signal) = process::received_signal() {
         return Ok(ExitCode::from(128 + signal as u8));
     }
     result
 }
 
-fn run_session(app: &AppArgs, locked: bool, ios: bool) -> Result<ExitCode, String> {
-    let simulator = ios.then(ios::Simulator::connect).transpose()?;
+fn run_session(app: &AppArgs, locked: bool) -> Result<ExitCode, String> {
     // Unix socket paths are short (104 bytes on macOS), including when Cargo's target is deep.
     let session = tempfile::Builder::new()
         .prefix("octara-dev-")
@@ -47,12 +45,12 @@ fn run_session(app: &AppArgs, locked: bool, ios: bool) -> Result<ExitCode, Strin
     let mut target = find(app)?;
     let mut sources = sources::Sources::new(&target)?;
     eprintln!("Building {}", target.package);
-    let mut running = Running::start(stage(&target, locked, simulator.as_ref())?, &target, &socket, None, simulator.as_ref())?;
+    let mut running = Running::start(stage(&target, locked)?, &target, &socket, None)?;
     let result = (|| {
         running.ready(&socket)?;
         eprintln!("Inspector socket {}", socket.display());
         while process::received_signal().is_none() {
-            if let Some(status) = running.process.status()? {
+            if let Some(status) = running.process.try_wait()? {
                 return Ok(app_exit_code(status));
             }
             if let Some(change) = sources.changed()?
@@ -63,8 +61,8 @@ fn run_session(app: &AppArgs, locked: bool, ios: bool) -> Result<ExitCode, Strin
                     if change.refresh_target {
                         refresh_target(app, &mut target, &mut sources)?;
                     }
-                    let staged = stage(&target, locked, simulator.as_ref())?;
-                    if simulator.is_none() && staged.digest == running.build.build.digest {
+                    let staged = stage(&target, locked)?;
+                    if staged.digest == running.build.build.digest {
                         return Ok(None);
                     }
                     let state = running.snapshot(&socket, session.path())?;
@@ -84,7 +82,7 @@ fn run_session(app: &AppArgs, locked: bool, ios: bool) -> Result<ExitCode, Strin
                 if process::received_signal().is_some() {
                     break;
                 }
-                running = Running::start(staged, &target, &socket, Some(state.path()), simulator.as_ref())?;
+                running = Running::start(staged, &target, &socket, Some(state.path()))?;
                 running.ready(&socket)?;
                 eprintln!("Restarted {} (pid {})", target.package, running.build.build.pid);
             }
@@ -124,22 +122,12 @@ fn stage_dir(target: &harness::Target) -> Result<tempfile::TempDir, String> {
     tempfile::tempdir_in(stage_root).map_err(|error| format!("creating dev staging directory: {error}"))
 }
 
-fn stage(target: &harness::Target, locked: bool, simulator: Option<&ios::Simulator>) -> Result<Staged, String> {
+fn stage(target: &harness::Target, locked: bool) -> Result<Staged, String> {
     let dir = stage_dir(target)?;
-    let platform = simulator.map_or(DevPlatform::Desktop, |simulator| DevPlatform::Simulator(simulator.architecture));
-    let bundle = simulator
-        .map(|simulator| {
-            modules::for_dev(target, simulator.architecture, locked, dir.path(), process::output).map(|merged| (simulator, merged))
-        })
-        .transpose()?;
     let executable =
-        harness::build_dev_for(target, locked, platform, process::fast_linker(), process::lock, process::output, |artifact| {
+        harness::build_dev_for(target, locked, DevPlatform::Desktop, process::fast_linker(), process::lock, process::output, |artifact| {
             let filename = artifact.file_name().ok_or("Cargo artifact has no filename")?;
-            let destination = match bundle {
-                Some((simulator, merged)) => simulator.bundle(target, merged, dir.path(), filename)?,
-                None => dir.path().to_path_buf(),
-            };
-            let path = destination.join(filename);
+            let path = dir.path().join(filename);
             link_binary(&artifact, &path).map_err(|error| format!("staging {}: {error}", artifact.display()))?;
             Ok(path)
         })?;
@@ -159,55 +147,27 @@ fn link_binary(artifact: &Path, destination: &Path) -> io::Result<()> {
     }
 }
 
-enum AppProcess {
-    Desktop(process::Process),
-    Simulator(ios::Running),
-}
-
-impl AppProcess {
-    fn status(&mut self) -> Result<Option<ExitStatus>, String> {
-        match self {
-            Self::Desktop(process) => process.try_wait(),
-            Self::Simulator(process) => process.alive().map(|alive| (!alive).then(|| ExitStatus::from_raw(0))),
-        }
-    }
-}
-
 struct Running {
-    process: AppProcess,
+    process: process::Process,
     build: Receipt,
     _staged: Staged,
 }
 
 impl Running {
-    fn start(
-        staged: Staged,
-        target: &harness::Target,
-        socket: &Path,
-        state: Option<&Path>,
-        simulator: Option<&ios::Simulator>,
-    ) -> Result<Self, String> {
-        let (process, pid) = if let Some(simulator) = simulator {
-            let process = simulator.launch(&staged, socket, state)?;
-            let pid = process.pid;
-            (AppProcess::Simulator(process), pid)
-        } else {
-            let mut command = Command::new(&staged.executable);
-            command.env("OCTARA_INSPECT", socket).env("OCTARA_INSPECT_BUILD", &staged.digest).env_remove("OCTARA_RESTART_STATE");
-            if let Some(state) = state {
-                command.env("OCTARA_RESTART_STATE", state);
-            }
-            let process = process::Process::spawn(&mut command).map_err(|error| format!("{}: {error}", staged.executable.display()))?;
-            let pid = process.child.id();
-            (AppProcess::Desktop(process), pid)
-        };
-        let identity = BuildIdentity { pid, digest: staged.digest.clone() };
+    fn start(staged: Staged, target: &harness::Target, socket: &Path, state: Option<&Path>) -> Result<Self, String> {
+        let mut command = Command::new(&staged.executable);
+        command.env("OCTARA_INSPECT", socket).env("OCTARA_INSPECT_BUILD", &staged.digest).env_remove("OCTARA_RESTART_STATE");
+        if let Some(state) = state {
+            command.env("OCTARA_RESTART_STATE", state);
+        }
+        let process = process::Process::spawn(&mut command).map_err(|error| format!("{}: {error}", staged.executable.display()))?;
+        let identity = BuildIdentity { pid: process.child.id(), digest: staged.digest.clone() };
         let build = Receipt::new(target.package.clone(), target.entry.clone(), identity);
         Ok(Self { process, build, _staged: staged })
     }
 
     fn ready(&mut self, socket: &Path) -> Result<(), String> {
-        launch::wait_for_inspector(socket, &self.build, || self.process.status(), || process::received_signal().is_some())
+        launch::wait_for_inspector(socket, &self.build, || self.process.try_wait(), || process::received_signal().is_some())
     }
 
     fn request(&self, socket: &Path, command: AgentCommand) -> Result<AgentReceipt, String> {
@@ -232,13 +192,13 @@ impl Running {
     }
 
     fn shutdown(&mut self, socket: &Path) -> Result<(), String> {
-        if self.process.status()?.is_some() {
+        if self.process.try_wait()?.is_some() {
             return Ok(());
         }
         self.request(socket, AgentCommand::Shutdown)?;
         let start = Instant::now();
         while start.elapsed() < SHUTDOWN_TIMEOUT {
-            if let Some(status) = self.process.status()? {
+            if let Some(status) = self.process.try_wait()? {
                 if !status.success() {
                     return Err(format!("app exited during shutdown ({status})"));
                 }

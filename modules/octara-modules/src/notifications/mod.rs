@@ -40,7 +40,7 @@ use serde::{Deserialize, Serialize};
 
 pub use octara::module::PermissionStatus;
 
-#[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 mod apple;
 #[cfg(all(feature = "platform", target_os = "linux"))]
 mod linux;
@@ -183,7 +183,7 @@ impl Notifications {
 enum Platform {
     #[default]
     Unavailable,
-    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+    #[cfg(all(feature = "platform", target_os = "macos"))]
     Apple(apple::Apple),
     #[cfg(all(feature = "platform", target_os = "linux"))]
     Linux(linux::Linux),
@@ -197,8 +197,8 @@ impl OctaraModule for Notifications {
     }
 
     fn install(&mut self, _cx: &mut ModuleInstallCx<'_>) -> Result<(), ModuleError> {
-        #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
-        if matches!(_cx.host_kind(), octara::module::HostSurfaceKind::MacOs | octara::module::HostSurfaceKind::Ios)
+        #[cfg(all(feature = "platform", target_os = "macos"))]
+        if _cx.host_kind() == octara::module::HostSurfaceKind::MacOs
             && let Some(apple) = apple::Apple::new(_cx.dispatcher())
         {
             self.backend = Platform::Apple(apple);
@@ -225,7 +225,7 @@ impl OctaraModule for Notifications {
                     let _ = cx.reply_erased(Err(ModuleError::Unavailable));
                 }
             },
-            #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+            #[cfg(all(feature = "platform", target_os = "macos"))]
             Platform::Apple(backend) => backend.call(_ticket, call, cx),
             #[cfg(all(feature = "platform", target_os = "linux"))]
             Platform::Linux(backend) => backend.call(_ticket, call, cx),
@@ -234,7 +234,7 @@ impl OctaraModule for Notifications {
         }
     }
 
-    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+    #[cfg(all(feature = "platform", target_os = "macos"))]
     fn on_lifecycle(&mut self, event: &octara::module::HostLifecycleEvent, cx: &mut octara::module::ModuleLifecycleCx<'_>) {
         if let Platform::Apple(backend) = &mut self.backend
             && let octara::module::HostLifecycleEvent::PushTokenReceived(registration) = event
@@ -245,7 +245,7 @@ impl OctaraModule for Notifications {
 
     fn cancel(&mut self, _ticket: CallTicket) {
         match &mut self.backend {
-            #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios")))]
+            #[cfg(all(feature = "platform", target_os = "macos"))]
             Platform::Apple(backend) => backend.cancel(_ticket),
             #[cfg(all(feature = "platform", target_os = "linux"))]
             Platform::Linux(backend) => backend.cancel(_ticket),
@@ -320,7 +320,7 @@ impl PermissionQuery {
         };
     }
 
-    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios", target_os = "linux")))]
+    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "linux")))]
     fn resolve(self, dispatcher: &ModuleDispatcher, ticket: CallTicket, status: Result<PermissionStatus, ModuleError>) {
         let _ = match self {
             Self::Get => dispatcher.resolve::<GetNotificationPermission>(ticket, status),

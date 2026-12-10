@@ -317,18 +317,11 @@ fn sheet_actions_follow_size_class_while_body_nodes_stay_mounted() {
 }
 
 #[test]
-fn overlay_attachment_uses_the_receiver_and_fits_inside_its_fold_segment() {
+fn overlay_attachment_uses_the_receiver_and_avoids_reserved_regions() {
     let mut driver = HeadlessDriver::default();
     let (open, drawer) = driver.app_mut().build(|build| (build.signal(false), build.signal(false))).unwrap();
-    let viewport = SurfaceViewport {
-        fold: Some(DisplayFold {
-            bounds: Rect::new(250.0, 0.0, 20.0, 400.0),
-            orientation: Orientation::Vertical,
-            state: FoldState::HalfOpened,
-            margins: Default::default(),
-        }),
-        ..SurfaceViewport::new(Size::new(520.0, 400.0), 1.0)
-    };
+    let mut viewport = SurfaceViewport::new(Size::new(520.0, 400.0), 1.0);
+    viewport.occlusions.push(Rect::new(250.0, 0.0, 20.0, 400.0));
     let id = driver
         .app_mut()
         .open_surface(SurfaceOptions { viewport: viewport.clone(), ..Default::default() }, move |_| {

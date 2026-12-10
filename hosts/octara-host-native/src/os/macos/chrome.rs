@@ -252,7 +252,7 @@ impl Chrome {
                 std::mem::swap(&mut leading_inset, &mut trailing_inset);
             }
         }
-        SurfaceChromeMetrics { titlebar_height: height.max(0.0), traffic_light_rect, leading_inset, trailing_inset, ..Default::default() }
+        SurfaceChromeMetrics { titlebar_height: height.max(0.0), traffic_light_rect, leading_inset, trailing_inset }
     }
 }
 

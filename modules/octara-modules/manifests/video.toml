@@ -3,5 +3,4 @@ id = "octara.video"
 schema = 1
 
 [apple.frameworks]
-ios = ["AVFoundation", "CoreMedia", "CoreVideo", "QuartzCore"]
 macos = ["AVFoundation", "CoreMedia", "CoreVideo", "QuartzCore"]

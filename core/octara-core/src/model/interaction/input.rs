@@ -71,7 +71,6 @@ pub enum InteractionEvent {
     Wheel { pos: Point, delta: Vec2, phase: WheelPhase, mods: Modifiers },
     Gesture(GestureEvent),
     Key(KeyEvent),
-    BackGesture { id: u64, phase: BackPhase },
     WindowActive(bool),
 }
 
@@ -358,17 +357,6 @@ pub enum WheelStage {
     Move,
     End,
     Cancel,
-}
-
-/// Phases of a platform-owned interactive back gesture.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum BackPhase {
-    Started,
-    /// Transition progress reported as a fraction from zero to one.
-    Progress(f32),
-    Cancelled,
-    Completed,
 }
 
 /// A semantic editing operation, independent of platform key bindings.

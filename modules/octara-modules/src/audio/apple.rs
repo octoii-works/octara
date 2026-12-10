@@ -15,12 +15,11 @@ use objc2_avf_audio::{
 
 use super::*;
 
-#[cfg_attr(target_os = "macos", path = "apple/macos.rs")]
-#[cfg_attr(target_os = "ios", path = "apple/ios.rs")]
+#[path = "apple/macos.rs"]
 mod device;
 
 pub(super) fn supports(host: HostSurfaceKind) -> bool {
-    matches!(host, HostSurfaceKind::MacOs | HostSurfaceKind::Ios)
+    host == HostSurfaceKind::MacOs
 }
 
 pub(super) fn list_devices(_: CallTicket, cx: &mut ModuleCallCx<'_>) -> Result<()> {

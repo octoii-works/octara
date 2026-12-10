@@ -70,10 +70,9 @@ impl SymbolCache {
     pub(crate) fn resolve(&mut self, symbol: &SymbolIcon, points: f32, backing_scale: f32) -> Option<ResolvedSymbol> {
         let resolver = self.resolver.as_deref()?;
         let name = match resolver.surface() {
-            HostSurfaceKind::MacOs | HostSurfaceKind::Ios => symbol.apple.clone(),
+            HostSurfaceKind::MacOs => symbol.apple.clone(),
             HostSurfaceKind::Linux => symbol.linux.clone(),
             HostSurfaceKind::Windows => symbol.windows.map(|code| Arc::from(code.to_string())),
-            HostSurfaceKind::Android => symbol.android.clone(),
             HostSurfaceKind::Web | HostSurfaceKind::Tui | HostSurfaceKind::Headless => None,
         }?;
         let rendering = match &symbol.rendering {

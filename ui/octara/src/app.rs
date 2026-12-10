@@ -3,7 +3,7 @@
 use crate::view::{IntoView, View, WindowTooltipLayer};
 use octara_core::model::interaction::input::Chord;
 use octara_core::model::surface::menu::Menu;
-use octara_core::model::surface::surface::{StatusBarStyle, WindowMaterial};
+use octara_core::model::surface::surface::WindowMaterial;
 use octara_core::model::surface::surface::{SurfacePresentation, WindowLevel};
 use octara_core::model::surface::system::SystemEvent;
 use octara_core::model::theme::Theme;
@@ -343,12 +343,6 @@ impl SurfaceDefinition {
     /// Bind the window material to reactive state.
     pub fn material_with(mut self, source: impl FnMut(&mut ReadCx<'_>) -> WindowMaterial + 'static) -> Self {
         self.declarations.push(Box::new(move |build| build.bind_window_material(source)));
-        self
-    }
-
-    /// Bind the iOS status bar style to reactive state.
-    pub fn status_bar_with(mut self, source: impl FnMut(&mut ReadCx<'_>) -> StatusBarStyle + 'static) -> Self {
-        self.declarations.push(Box::new(move |build| build.bind_window_status_bar(source)));
         self
     }
 

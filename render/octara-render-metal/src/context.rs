@@ -46,7 +46,7 @@ impl RenderDevice {
     fn shared_context(device: Retained<Device>, backend: SubmitBackend, retired: Option<&Arc<Self>>) -> Result<Arc<Self>, MetalError> {
         validate_device(&device)?;
         if backend == SubmitBackend::Metal4 && !SubmitBackend::metal4_available() {
-            return Err(MetalError::unsupported("Metal 4 requires macOS 26 or iOS 26"));
+            return Err(MetalError::unsupported("Metal 4 requires macOS 26"));
         }
         let id = (device.registryID(), backend);
         let mut devices = DEVICES.lock().expect("Metal device registry");
@@ -128,18 +128,10 @@ impl RenderDevice {
 
 fn validate_device(device: &Device) -> Result<(), MetalError> {
     let os = NSProcessInfo::processInfo().operatingSystemVersion();
-    #[cfg(target_os = "macos")]
     let (required, floor) = ((15, 4), "macOS 15.4");
-    #[cfg(target_os = "ios")]
-    let (required, floor) = ((18, 4), "iOS 18.4");
     if (os.majorVersion, os.minorVersion) < required {
         return Err(MetalError::unsupported(format!("Metal 3.2 requires {floor} or later")));
     }
-    #[cfg(all(target_os = "ios", target_abi = "sim"))]
-    if !device.supportsFamily(MTLGPUFamily::Apple2) {
-        return Err(MetalError::unsupported(format!("Apple2 or newer iOS simulator GPU is required. Found {}", device.name())));
-    }
-    #[cfg(not(all(target_os = "ios", target_abi = "sim")))]
     if !device.supportsFamily(MTLGPUFamily::Apple7) || !device.hasUnifiedMemory() {
         return Err(MetalError::unsupported(format!("Apple7 or newer unified-memory hardware is required. Found {}", device.name())));
     }

@@ -2,7 +2,9 @@
 
 use std::any::Any;
 
-use octara::module::{CallTicket, HostSurfaceKind, ModuleCall, ModuleCallCx, ModuleError, ModuleId, OctaraModule};
+#[cfg(all(feature = "platform", any(target_os = "macos", target_os = "windows")))]
+use octara::module::HostSurfaceKind;
+use octara::module::{CallTicket, ModuleCall, ModuleCallCx, ModuleError, ModuleId, OctaraModule};
 
 use crate::platform::lease::{Leases, Restore};
 
@@ -34,13 +36,7 @@ impl OctaraModule for KeepAwake {
     }
 
     fn call(&mut self, ticket: CallTicket, request: Box<dyn Any>, cx: &mut ModuleCallCx<'_>) {
-        let result = cx.downcast::<Hold>(request).and_then(|_| {
-            let key = match cx.host_kind() {
-                HostSurfaceKind::Android => Some(cx.window().ok_or(ModuleError::Unavailable)?),
-                _ => None,
-            };
-            self.leases.hold(ticket, key, || acquire(cx))
-        });
+        let result = cx.downcast::<Hold>(request).and_then(|_| self.leases.hold(ticket, None, || acquire(cx)));
         if let Err(error) = result {
             let _ = cx.reply_erased(Err(error));
         }
@@ -59,10 +55,6 @@ fn acquire(cx: &ModuleCallCx<'_>) -> Result<Restore, ModuleError> {
     match cx.host_kind() {
         #[cfg(all(feature = "platform", target_os = "macos"))]
         HostSurfaceKind::MacOs => macos(),
-        #[cfg(all(feature = "platform", target_os = "ios"))]
-        HostSurfaceKind::Ios => ios(),
-        #[cfg(all(feature = "platform", target_os = "android"))]
-        HostSurfaceKind::Android => crate::platform::android::hold(cx, "octaraModuleKeepAwake", Some(0x80)),
         #[cfg(all(feature = "platform", target_os = "windows"))]
         HostSurfaceKind::Windows => windows(),
         _ => Err(ModuleError::Unavailable),
@@ -90,15 +82,6 @@ fn macos() -> Result<Restore, ModuleError> {
         // SAFETY: The lease owns the successful assertion and releases it once.
         unsafe { IOPMAssertionRelease(assertion) };
     }))
-}
-
-#[cfg(all(feature = "platform", target_os = "ios"))]
-fn ios() -> Result<Restore, ModuleError> {
-    let mtm = objc2::MainThreadMarker::new().ok_or(ModuleError::Unavailable)?;
-    let app = objc2_ui_kit::UIApplication::sharedApplication(mtm);
-    let previous = app.isIdleTimerDisabled();
-    app.setIdleTimerDisabled(true);
-    Ok(Restore::new(move || app.setIdleTimerDisabled(previous)))
 }
 
 #[cfg(all(feature = "platform", target_os = "windows"))]

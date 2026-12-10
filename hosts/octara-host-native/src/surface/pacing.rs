@@ -47,11 +47,6 @@ impl Pacing {
         self.submitted.is_none()
     }
 
-    #[cfg(target_os = "ios")]
-    pub(super) fn retire_completed_resize_submission(&mut self) {
-        self.submitted = None;
-    }
-
     pub(super) fn submit(&mut self, frame: FrameProgress, budget: Duration, deadline: Option<Instant>) {
         debug_assert!(self.submitted.is_none());
         self.submitted = Some(Submitted { frame, budget, deadline, notified_miss: false });

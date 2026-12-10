@@ -1,11 +1,16 @@
 use std::path::Path;
 
-use objc2::{DefinedClass, MainThreadOnly, define_class, msg_send, rc::Retained};
-use objc2_foundation::{NSObjectProtocol, NSString, NSURL};
-use octara::module::{CallTicket, ModuleCallCx, ModuleError};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, rc::Retained, runtime::ProtocolObject};
+use objc2_app_kit::{NSResponder, NSWindow, NSWindowDelegate};
+use objc2_foundation::{NSNotification, NSObject, NSObjectProtocol, NSString, NSURL};
+use objc2_quick_look_ui::{QLPreviewItem, QLPreviewPanel, QLPreviewPanelDataSource};
+use octara::module::{CallTicket, ModuleCallCx, ModuleError, RawNativeSurface};
 
 use super::Preview;
-use crate::platform::completion::{self, Completion};
+use crate::platform::{
+    completion::{self, Completion},
+    lease::Restore,
+};
 
 struct Item {
     url: Retained<NSURL>,
@@ -22,79 +27,8 @@ fn item(path: &Path) -> Result<(Item, futures_channel::oneshot::Receiver<Result<
     Ok((Item { url, complete }, receive))
 }
 
-#[cfg(target_os = "ios")]
-#[link(name = "QuickLook", kind = "framework")]
-unsafe extern "C" {}
-
-#[cfg(target_os = "ios")]
 define_class!(
-    #[unsafe(super(objc2_foundation::NSObject))]
-    #[thread_kind = MainThreadOnly]
-    #[name = "OctaraModuleUIKitQuickLook"]
-    #[ivars = Item]
-    struct Delegate;
-
-    unsafe impl NSObjectProtocol for Delegate {}
-
-    impl Delegate {
-        #[unsafe(method(numberOfPreviewItemsInPreviewController:))]
-        fn count(&self, _: &objc2_ui_kit::UIViewController) -> isize { 1 }
-
-        #[unsafe(method_id(previewController:previewItemAtIndex:))]
-        fn item(&self, _: &objc2_ui_kit::UIViewController, index: isize) -> Option<Retained<NSURL>> {
-            (index == 0).then(|| self.ivars().url.clone())
-        }
-
-        #[unsafe(method(previewControllerDidDismiss:))]
-        fn close(&self, _: &objc2_ui_kit::UIViewController) {
-            self.ivars().complete.finish(Ok(()));
-        }
-    }
-);
-
-#[cfg(target_os = "ios")]
-pub(super) fn present(ticket: CallTicket, cx: &mut ModuleCallCx<'_>, path: &Path) -> Result<(), ModuleError> {
-    use objc2::{
-        rc::Allocated,
-        runtime::{AnyClass, Bool},
-    };
-    use objc2_ui_kit::UIViewController;
-
-    let (mtm, presenter) = crate::platform::apple::presenter(cx)?;
-    let class = AnyClass::get(c"QLPreviewController").ok_or(ModuleError::Unavailable)?;
-    let (item, receive) = item(path)?;
-    // SAFETY: NSURL conforms to QLPreviewItem in the QuickLook framework.
-    let supported: Bool = unsafe { msg_send![class, canPreviewItem: &*item.url] };
-    if !supported.as_bool() {
-        return Err(ModuleError::InvalidArgs("Quick Look cannot preview this file".into()));
-    }
-    let delegate = mtm.alloc::<Delegate>().set_ivars(item);
-    // SAFETY: QLPreviewController is a UIKit view controller. Both weak
-    // references remain live until the request's dismissal guard drops.
-    let (controller, delegate) = unsafe {
-        let delegate: Retained<Delegate> = msg_send![super(delegate), init];
-        let allocated: Allocated<UIViewController> = msg_send![class, alloc];
-        let controller: Retained<UIViewController> = msg_send![allocated, init];
-        let _: () = msg_send![&*controller, setDataSource: &*delegate];
-        let _: () = msg_send![&*controller, setDelegate: &*delegate];
-        (controller, delegate)
-    };
-    let restore = crate::platform::apple::present(&presenter, controller, delegate);
-    completion::wait::<Preview>(cx, ticket, receive, restore)
-}
-
-#[cfg(target_os = "macos")]
-use objc2::{MainThreadMarker, runtime::ProtocolObject};
-#[cfg(target_os = "macos")]
-use objc2_app_kit::{NSResponder, NSWindow, NSWindowDelegate};
-#[cfg(target_os = "macos")]
-use objc2_foundation::NSNotification;
-#[cfg(target_os = "macos")]
-use objc2_quick_look_ui::{QLPreviewItem, QLPreviewPanel, QLPreviewPanelDataSource};
-
-#[cfg(target_os = "macos")]
-define_class!(
-    #[unsafe(super(NSResponder, objc2_foundation::NSObject))]
+    #[unsafe(super(NSResponder, NSObject))]
     #[thread_kind = MainThreadOnly]
     #[name = "OctaraModuleAppKitQuickLook"]
     #[ivars = Item]
@@ -145,11 +79,7 @@ define_class!(
     }
 );
 
-#[cfg(target_os = "macos")]
 pub(super) fn present(ticket: CallTicket, cx: &mut ModuleCallCx<'_>, path: &Path) -> Result<(), ModuleError> {
-    use crate::platform::lease::Restore;
-    use octara::module::RawNativeSurface;
-
     let mtm = MainThreadMarker::new().ok_or(ModuleError::Unavailable)?;
     let Some(RawNativeSurface::AppKit { ns_window, .. }) = cx.surface().and_then(|surface| surface.raw_native()) else {
         return Err(ModuleError::Unavailable);

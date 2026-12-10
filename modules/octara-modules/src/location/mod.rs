@@ -27,7 +27,7 @@ pub use octara::module::PermissionStatus;
 use octara::module::{CallTicket, ModuleCall, ModuleCallCx, ModuleError, ModuleEvent, ModuleId, ModuleInstallCx, OctaraModule};
 use octara::{ReadSignal, Redacted, SensitiveCx};
 
-#[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 mod apple;
 #[cfg(all(feature = "platform", target_os = "linux"))]
 mod linux;
@@ -316,7 +316,7 @@ impl Location {
 enum Backend {
     Mock(PermissionStatus),
     Unavailable,
-    #[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+    #[cfg(all(feature = "platform", target_os = "macos"))]
     Apple,
     #[cfg(all(feature = "platform", target_os = "linux"))]
     Linux(String),
@@ -327,8 +327,8 @@ enum Backend {
 impl Backend {
     fn for_host(host: octara::module::HostSurfaceKind, desktop_id: Option<&str>) -> Self {
         match host {
-            #[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
-            octara::module::HostSurfaceKind::Ios | octara::module::HostSurfaceKind::MacOs => Self::Apple,
+            #[cfg(all(feature = "platform", target_os = "macos"))]
+            octara::module::HostSurfaceKind::MacOs => Self::Apple,
             #[cfg(all(feature = "platform", target_os = "linux"))]
             octara::module::HostSurfaceKind::Linux => linux::desktop_id(desktop_id).map_or(Self::Unavailable, Self::Linux),
             #[cfg(all(feature = "platform", target_arch = "wasm32", target_os = "unknown"))]
@@ -342,7 +342,7 @@ impl Backend {
 
     fn initial_permission(&self) -> PermissionStatus {
         match self {
-            #[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+            #[cfg(all(feature = "platform", target_os = "macos"))]
             Self::Apple => apple::status(),
             Self::Unavailable => PermissionStatus::Unavailable,
             _ => PermissionStatus::NotDetermined,
@@ -351,7 +351,7 @@ impl Backend {
 
     async fn permission(&self, current: PermissionStatus, request: bool) -> Result<PermissionStatus, ModuleError> {
         match self {
-            #[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+            #[cfg(all(feature = "platform", target_os = "macos"))]
             Self::Apple => apple::permission(request).await,
             #[cfg(all(feature = "platform", target_os = "linux"))]
             Self::Linux(desktop_id) => linux::permission(desktop_id, current, request).await,
@@ -366,7 +366,7 @@ impl Backend {
 
     async fn position(&self, accuracy: DesiredAccuracy) -> Result<Position, ModuleError> {
         let result = match self {
-            #[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+            #[cfg(all(feature = "platform", target_os = "macos"))]
             Self::Apple => apple::position(accuracy).await,
             #[cfg(all(feature = "platform", target_os = "linux"))]
             Self::Linux(desktop_id) => linux::position(desktop_id, accuracy).await,
@@ -384,7 +384,7 @@ impl Backend {
 
     async fn watch(&self, accuracy: DesiredAccuracy, watch: &state::Watch) -> Result<(), ModuleError> {
         match self {
-            #[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+            #[cfg(all(feature = "platform", target_os = "macos"))]
             Self::Apple => apple::watch(accuracy, watch).await,
             #[cfg(all(feature = "platform", target_os = "linux"))]
             Self::Linux(desktop_id) => linux::watch(desktop_id, accuracy, watch).await,

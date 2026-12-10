@@ -1,6 +1,5 @@
 [package]
 name = "octara-host-native"
-links = "octara_host_native"
 description = "Native Octara host orchestration and OS services."
 version.workspace = true
 edition.workspace = true
@@ -44,9 +43,6 @@ harness = false
 name = "macos_drag_panel"
 harness = false
 
-[build-dependencies]
-octara-bridge-build.workspace = true
-
 [dependencies]
 sha2.workspace = true
 octara.workspace = true
@@ -60,10 +56,7 @@ raw-window-handle = "0.6.2"
 png.workspace = true
 tempfile.workspace = true
 
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
-octara-render-metal.workspace = true
-
-[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "android"))'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
 octara-render-vulkan.workspace = true
 
 [dev-dependencies]
@@ -71,14 +64,11 @@ octara-native.workspace = true
 octara-render = { workspace = true, features = ["cjk-fonts"] }
 pollster = "1.0.3"
 
-[target.'cfg(not(any(target_os = "macos", target_os = "ios")))'.dependencies]
+[target.'cfg(not(target_os = "macos"))'.dependencies]
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1.6", features = ["event", "fs", "time"] }
-
-[target.'cfg(target_os = "android")'.dependencies]
-jni = "0.21.1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 octara-core = { workspace = true, features = ["svg"] }
@@ -95,39 +85,9 @@ wayland-protocols = { version = "0.32.13", features = ["client", "staging", "uns
 url = "2.5.8"
 zbus = { version = "5.19.0", default-features = false, features = ["async-io"] }
 
-[target.'cfg(target_os = "ios")'.dependencies]
-dispatch2 = "0.3.1"
-block2.workspace = true
-objc2.workspace = true
-objc2-avf-audio = { version = "0.3.2", default-features = false, features = ["AVSpeechSynthesis", "std"] }
-objc2-core-foundation.workspace = true
-objc2-core-graphics.workspace = true
-objc2-foundation.workspace = true
-objc2-metal = { workspace = true, features = ["MTLTexture"] }
-objc2-quartz-core = { workspace = true, features = ["CAMetalDisplayLink", "CAShapeLayer", "CATransaction", "CAFrameRateRange", "CAMetalLayer", "objc2-metal", "objc2-core-foundation"] }
-objc2-ui-kit = { workspace = true, features = [
-    "UIBlurEffect", "UIVisualEffect", "UIVisualEffectView",
-    "std", "block2", "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core",
-    "UIAction", "UIAlertController", "UIBarButtonItem", "UIBarItem", "UIButton", "UIButtonConfiguration", "UIColorPickerViewController",
-    "UIContextMenuConfiguration", "UIContextMenuInteraction", "UIControl", "UIDatePicker", "UIMenu", "UINavigationItem", "UIPresentationController",
-    "NSLayoutAnchor", "NSLayoutConstraint", "NSParagraphStyle", "UIKeyboardLayoutGuide", "UITrackingLayoutGuide",
-    "UIApplication", "UIPasteboard", "UIScreenEdgePanGestureRecognizer", "UIPanGestureRecognizer", "UIPinchGestureRecognizer", "UIRotationGestureRecognizer",
-    "UIBarCommon", "UILabel", "UINavigationBar", "UISearchBar", "UIStackView", "UITabBar", "UITabBarItem", "UITextField",
-    "UISheetPresentationController", "UIPopoverPresentationController", "UIPopoverSupport",
-    "UITextView", "UIToolbar", "UIToolTipInteraction", "UIPickerView", "UICalendarView", "UICalendarSelection",
-    "UICalendarSelectionSingleDate", "UICalendarSelectionMultiDate", "UITabBarController", "UIEditMenuInteraction",
-    "UIInteraction", "UIReferenceLibraryViewController",
-    "UIActivityIndicatorView", "UIProgressView", "UISegmentedControl", "UISlider", "UISwitch", "UIStepper", "UIColorWell",
-    "UITableView", "UITableViewCell", "UIScrollView", "NSIndexPath_UIKitAdditions", "UIContentConfiguration", "UIListContentConfiguration",
-    "UIListContentTextProperties", "UIContextualAction", "UISwipeActionsConfiguration", "UIRefreshControl", "UISearchController", "UISearchTextField",
-    "UIAccessibility", "UIColor", "UICommand", "UIContentSizeCategory", "UIEvent", "UIFont", "UIFontDescriptor", "UIGeometry", "UIGestureRecognizer", "UIInterface", "UILayoutGuide", "UIOpenURLContext", "UIScreen",
-    "UIImage", "UIImageConfiguration", "UIImageSymbolConfiguration", "UIGraphics", "NSText", "UIPrintFormatter", "UIPrintInfo", "UIPrintInteractionController", "UITrait", "UITraitCollection", "UINavigationController", "UIResponder", "UIScene", "UISceneConfiguration", "UIWindowSceneGeometry", "UISceneDefinitions", "UISceneOptions", "UISceneSession", "UITextInput",
-    "NSAttributedString", "UIHoverGestureRecognizer", "UIKey", "UIKeyCommand", "UIKeyConstants", "UIMenuElement", "UIPress", "UIPressesEvent", "UITouch",
-    "UITextInputTraits", "UIView", "UIViewController", "UIViewControllerTransitionCoordinator", "UIWindow", "UIWindowScene",
-] }
-
 # AppKit views and the frame's Core Animation transaction.
 [target.'cfg(target_os = "macos")'.dependencies]
+octara-render-metal.workspace = true
 block2.workspace = true
 dispatch2 = "0.3.1"
 objc2.workspace = true

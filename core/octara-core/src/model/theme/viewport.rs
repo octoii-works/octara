@@ -4,10 +4,10 @@
 /// minimum width up. Widths come from the theme (dp / logical pixels).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
 pub enum Breakpoint {
-    /// Below 600: phones in portrait.
+    /// Below 600: narrow windows and browser viewports.
     #[default]
     Compact,
-    /// From 600: tablets in portrait, foldables, small windows.
+    /// From 600: small windows and compact browser layouts.
     Medium,
     /// From 840: tablets in landscape, desktop windows.
     Expanded,

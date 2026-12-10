@@ -16,7 +16,7 @@ default = ["platform"]
 platform = []
 audio = [
     "dep:block2", "dep:js-sys", "dep:objc2", "dep:objc2-audio-toolbox", "dep:objc2-av-foundation",
-    "dep:objc2-avf-audio", "dep:objc2-core-audio", "dep:objc2-core-foundation", "dep:objc2-foundation",
+    "dep:objc2-avf-audio", "dep:objc2-core-audio", "dep:objc2-core-foundation",
     "dep:serde_json", "dep:wasm-bindgen", "dep:wasm-bindgen-futures",
     "web-sys/AbortController", "web-sys/AbortSignal", "web-sys/AnalyserNode", "web-sys/AudioBuffer",
     "web-sys/AudioBufferSourceNode", "web-sys/AudioContext", "web-sys/AudioContextState",
@@ -48,12 +48,12 @@ camera = [
     "web-sys/MediaTrackConstraints", "web-sys/Navigator", "web-sys/Window",
 ]
 desktop-shell = ["dep:async-lock", "dep:futures-lite", "dep:getrandom", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:png", "dep:tempfile", "dep:zbus"]
-font_picker = ["dep:futures-channel", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:objc2-ui-kit", "objc2-app-kit/NSFont", "objc2-app-kit/NSFontManager", "objc2-app-kit/NSFontPanel", "objc2-ui-kit/UIFontDescriptor", "objc2-ui-kit/UIFontPickerViewController", "objc2-ui-kit/UIFontPickerViewControllerConfiguration"]
+font_picker = ["dep:futures-channel", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "objc2-app-kit/NSFont", "objc2-app-kit/NSFontManager", "objc2-app-kit/NSFontPanel"]
 haptics = [
-    "dep:js-sys", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-ui-kit", "dep:wasm-bindgen",
+    "dep:js-sys", "dep:objc2", "dep:objc2-app-kit", "dep:wasm-bindgen",
     "web-sys/Navigator", "web-sys/Window",
 ]
-keep_awake = ["dep:jni", "dep:objc2", "dep:objc2-core-foundation", "dep:objc2-ui-kit", "dep:windows-sys", "windows-sys/Win32_System_Power"]
+keep_awake = ["dep:objc2-core-foundation", "dep:windows-sys", "windows-sys/Win32_System_Power"]
 location = [
     "dep:futures-lite", "dep:js-sys", "dep:objc2", "dep:objc2-core-location", "dep:objc2-foundation", "dep:serde",
     "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:zbus",
@@ -61,7 +61,7 @@ location = [
     "web-sys/PermissionStatus", "web-sys/Permissions", "web-sys/Position", "web-sys/PositionError",
     "web-sys/PositionOptions", "web-sys/Window",
 ]
-media_session = ["dep:block2", "dep:futures-lite", "dep:jni", "dep:js-sys", "dep:objc2", "dep:objc2-foundation", "dep:objc2-media-player", "dep:wasm-bindgen", "dep:windows", "dep:zbus", "objc2-foundation/NSValue", "web-sys/MediaMetadata", "web-sys/MediaMetadataInit", "web-sys/MediaPositionState", "web-sys/MediaSession", "web-sys/MediaSessionAction", "web-sys/MediaSessionActionDetails", "web-sys/MediaSessionPlaybackState", "web-sys/Navigator", "web-sys/Window"]
+media_session = ["dep:block2", "dep:futures-lite", "dep:js-sys", "dep:objc2", "dep:objc2-foundation", "dep:objc2-media-player", "dep:wasm-bindgen", "dep:windows", "dep:zbus", "objc2-foundation/NSValue", "web-sys/MediaMetadata", "web-sys/MediaMetadataInit", "web-sys/MediaPositionState", "web-sys/MediaSession", "web-sys/MediaSessionAction", "web-sys/MediaSessionActionDetails", "web-sys/MediaSessionPlaybackState", "web-sys/Navigator", "web-sys/Window"]
 network = [
     "dep:async-io", "dep:block2", "dep:dispatch2", "dep:js-sys", "dep:libc", "dep:serde", "dep:serde_json",
     "dep:wasm-bindgen",
@@ -69,7 +69,7 @@ network = [
 ]
 notifications = [
     "dep:block2", "dep:futures-lite", "dep:js-sys", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation",
-    "dep:objc2-ui-kit", "dep:objc2-user-notifications", "dep:serde", "dep:serde_json", "dep:wasm-bindgen",
+    "dep:objc2-user-notifications", "dep:serde", "dep:serde_json", "dep:wasm-bindgen",
     "dep:wasm-bindgen-futures", "dep:zbus",
     "web-sys/DomException", "web-sys/Event", "web-sys/MessageEvent", "web-sys/Navigator", "web-sys/Notification",
     "web-sys/NotificationOptions", "web-sys/NotificationPermission", "web-sys/PushManager",
@@ -79,27 +79,26 @@ notifications = [
 ]
 picker = [
     "dep:block2", "dep:js-sys", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-core-foundation",
-    "dep:objc2-foundation", "dep:objc2-photos-ui", "dep:objc2-ui-kit", "dep:objc2-uniform-type-identifiers",
+    "dep:objc2-foundation", "dep:objc2-uniform-type-identifiers",
     "dep:raw-window-handle", "dep:rfd", "dep:rustix", "dep:wasm-bindgen", "dep:wasm-bindgen-futures",
     "web-sys/Document", "web-sys/DomException", "web-sys/Event", "web-sys/EventTarget", "web-sys/File",
     "web-sys/FileList", "web-sys/FileSystemDirectoryHandle", "web-sys/FileSystemFileHandle", "web-sys/HtmlElement",
     "web-sys/HtmlInputElement", "web-sys/Navigator", "web-sys/Window",
 ]
-quick_look = ["dep:futures-channel", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:objc2-quick-look-ui", "dep:objc2-ui-kit"]
+quick_look = ["dep:futures-channel", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:objc2-quick-look-ui"]
 release = ["dep:ring", "dep:serde", "dep:serde_json", "dep:sha2", "dep:tempfile"]
 release-signing = ["release"]
 release-http = ["release", "dep:reqwest"]
-screen_capture = ["dep:block2", "dep:jni", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:objc2-ui-kit", "dep:windows-sys", "objc2-foundation/NSNotification", "objc2-foundation/NSOperation", "windows-sys/Win32_UI_WindowsAndMessaging"]
+screen_capture = ["dep:objc2", "dep:objc2-app-kit", "dep:windows-sys", "windows-sys/Win32_UI_WindowsAndMessaging"]
 secure-store = ["dep:futures-lite", "dep:js-sys", "dep:objc2-core-foundation", "dep:objc2-security", "dep:secret-service", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:zbus"]
 share = [
     "dep:block2", "dep:futures-lite", "dep:getrandom", "dep:js-sys", "dep:objc2", "dep:objc2-app-kit",
-    "dep:objc2-foundation", "dep:objc2-ui-kit", "dep:objc2-uniform-type-identifiers", "dep:tempfile", "dep:url",
+    "dep:objc2-foundation", "dep:objc2-uniform-type-identifiers", "dep:tempfile", "dep:url",
     "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:zbus",
     "web-sys/File", "web-sys/FilePropertyBag", "web-sys/Navigator", "web-sys/ShareData", "web-sys/Window",
 ]
 storage = ["dep:js-sys", "dep:objc2", "dep:objc2-foundation", "dep:serde", "dep:serde_json", "dep:sha2", "dep:tempfile", "dep:wasm-bindgen", "dep:wasm-bindgen-futures"]
-store_review = ["dep:objc2", "dep:objc2-ui-kit", "objc2-ui-kit/UIScene", "objc2-ui-kit/UIWindowScene"]
-splash_screen = ["dep:futures-channel", "dep:jni", "dep:objc2", "dep:objc2-ui-kit", "objc2-ui-kit/UIColor"]
+store_review = ["dep:objc2"]
 video = [
     "dep:objc2", "dep:objc2-av-foundation", "dep:objc2-core-foundation", "dep:objc2-core-video",
     "dep:objc2-foundation", "dep:objc2-quartz-core", "dep:wasm-bindgen", "dep:wasm-bindgen-futures",
@@ -108,19 +107,19 @@ video = [
 webview = [
     "dep:block2", "dep:gdkx11", "dep:getrandom", "dep:gtk", "dep:javascriptcore", "dep:libloading", "dep:objc2",
     "dep:objc2-app-kit", "dep:objc2-core-graphics", "dep:objc2-foundation", "dep:objc2-quartz-core",
-    "dep:objc2-ui-kit", "dep:objc2-web-kit", "dep:serde", "dep:serde_json", "dep:sha2", "dep:soup", "dep:url",
+    "dep:objc2-web-kit", "dep:serde", "dep:serde_json", "dep:sha2", "dep:soup", "dep:url",
     "dep:wasm-bindgen", "dep:webkit2gtk",
     "web-sys/CssStyleDeclaration", "web-sys/Document", "web-sys/Event", "web-sys/HtmlElement",
     "web-sys/HtmlIFrameElement",
 ]
-web_browser = ["dep:block2", "dep:futures-channel", "dep:jni", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:objc2-ui-kit", "dep:url", "objc2-app-kit/NSWorkspace"]
-all = ["audio", "biometrics", "camera", "desktop-shell", "font_picker", "haptics", "keep_awake", "location", "media_session", "network", "notifications", "picker", "quick_look", "release", "release-http", "release-signing", "screen_capture", "secure-store", "share", "splash_screen", "storage", "store_review", "video", "web_browser", "webview"]
+web_browser = ["dep:block2", "dep:futures-channel", "dep:objc2", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:url", "objc2-app-kit/NSWorkspace"]
+all = ["audio", "biometrics", "camera", "desktop-shell", "font_picker", "haptics", "keep_awake", "location", "media_session", "network", "notifications", "picker", "quick_look", "release", "release-http", "release-signing", "screen_capture", "secure-store", "share", "storage", "store_review", "video", "web_browser", "webview"]
 
 [dependencies]
 octara.workspace = true
 reqwest = { version = "0.13.5", optional = true, default-features = false, features = ["blocking", "rustls"] }
 ring = { version = "0.17.14", optional = true }
-serde = { version = "1.0.229", optional = true, features = ["derive"] }
+serde = { workspace = true, optional = true }
 serde_json = { version = "1.0.154", optional = true, features = ["raw_value"] }
 sha2 = { version = "0.11.3", optional = true }
 tempfile = { version = "3.27.0", optional = true }
@@ -132,45 +131,9 @@ serde_json = { version = "1.0.154", optional = true }
 wasm-bindgen = { version = "0.2.130", optional = true }
 wasm-bindgen-futures = { version = "0.4.80", optional = true }
 
-[target.'cfg(target_os = "android")'.dependencies]
-jni = { version = "0.21.1", optional = true }
-
-[target.'cfg(any(target_os = "android", target_os = "ios", target_os = "macos"))'.dependencies]
-futures-channel = { version = "0.3.34", optional = true }
-
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { version = "0.62.2", optional = true, features = ["Foundation", "Media", "Win32_Foundation", "Win32_System_Com", "Win32_System_WinRT"] }
 windows-sys = { version = "0.61.2", optional = true }
-
-[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
-block2 = { version = "0.6.2", optional = true }
-objc2 = { version = "0.6.5", optional = true }
-objc2-core-foundation = { version = "0.3.2", optional = true, default-features = false, features = ["CFData", "CFDictionary", "CFNumber", "CFString", "std"] }
-objc2-core-location = { version = "0.3.2", optional = true, default-features = false, features = ["CLError", "CLLocation", "CLLocationManager", "CLLocationManagerDelegate", "std"] }
-objc2-foundation = { version = "0.3.2", optional = true, default-features = false, features = ["NSArray", "NSDate", "NSError", "NSObject", "NSString", "std"] }
-objc2-security = { version = "0.3.2", optional = true, default-features = false, features = ["SecBase", "SecItem", "std"] }
-
-[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
-block2 = { version = "0.6.2", optional = true }
-dispatch2 = { version = "0.3.1", optional = true }
-objc2 = { version = "0.6.5", optional = true }
-objc2-av-foundation = { version = "0.3.2", optional = true, default-features = false, features = ["AVCaptureDevice", "AVCaptureInput", "AVCaptureOutputBase", "AVCaptureSession", "AVCaptureSessionPreset", "AVCaptureVideoDataOutput", "AVMediaFormat", "AVPlayer", "AVPlayerItem", "AVPlayerItemOutput", "AVPlayerLayer", "block2", "dispatch2", "objc2-core-foundation", "objc2-core-media", "objc2-core-video", "objc2-quartz-core", "std"] }
-objc2-avf-audio = { version = "0.3.2", optional = true, default-features = false, features = ["AVAudioBuffer", "AVAudioEngine", "AVAudioFormat", "AVAudioIONode", "AVAudioMixerNode", "AVAudioNode", "AVAudioPlayerNode", "AVAudioSession", "AVAudioSessionRoute", "AVAudioSessionTypes", "AVAudioTime", "AVAudioTypes", "block2", "objc2-audio-toolbox", "std"] }
-objc2-core-foundation = { version = "0.3.2", optional = true }
-objc2-core-graphics = { version = "0.3.2", optional = true }
-objc2-core-media = { version = "0.3.2", optional = true, default-features = false, features = ["CMSampleBuffer", "objc2-core-video", "std"] }
-objc2-core-video = { version = "0.3.2", optional = true, default-features = false, features = ["CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn", "objc2", "std"] }
-objc2-foundation = { version = "0.3.2", optional = true, features = ["FoundationErrors", "NSArray", "NSBundle", "NSData", "NSDictionary", "NSEnumerator", "NSError", "NSItemProvider", "NSObject", "NSPathUtilities", "NSProgress", "NSString", "NSURL", "NSValue", "block2", "std"] }
-objc2-media-player = { version = "0.3.2", optional = true, default-features = false, features = ["MPMediaItem", "MPNowPlayingInfoCenter", "MPRemoteCommand", "MPRemoteCommandCenter", "MPRemoteCommandEvent", "block2", "std"] }
-objc2-quartz-core = { version = "0.3.2", optional = true, features = ["CALayer", "CAShapeLayer", "CATransaction", "objc2-core-graphics"] }
-objc2-uniform-type-identifiers = { version = "0.3.2", optional = true, default-features = false, features = ["UTCoreTypes", "UTType", "std"] }
-objc2-user-notifications = { version = "0.3.2", optional = true, default-features = false, features = ["UNError", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationSound", "UNNotificationTrigger", "UNUserNotificationCenter", "block2", "std"] }
-objc2-web-kit = { version = "0.3.2", optional = true }
-sha2 = { version = "0.11.3", optional = true }
-
-[target.'cfg(any(target_os = "macos", target_os = "ios", target_os = "linux"))'.dependencies]
-sha2 = { version = "0.11.3", optional = true }
-tempfile = { version = "3.27.0", optional = true }
 
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "freebsd", target_os = "dragonfly", target_os = "netbsd", target_os = "openbsd"))'.dependencies]
 raw-window-handle = { version = "0.6.2", optional = true }
@@ -180,14 +143,6 @@ rfd = { version = "0.18.0", optional = true }
 js-sys = { version = "0.3.107", optional = true }
 wasm-bindgen = { version = "0.2.130", optional = true }
 web-sys = { version = "0.3.107", optional = true }
-
-[target.'cfg(target_os = "ios")'.dependencies]
-block2 = { version = "0.6.2", optional = true }
-objc2 = { version = "0.6.5", optional = true }
-objc2-core-foundation = { version = "0.3.2", optional = true, features = ["block2"] }
-objc2-foundation = { version = "0.3.2", optional = true, default-features = false, features = ["NSArray", "NSEnumerator", "NSError", "NSItemProvider", "NSProgress", "NSString", "NSURL", "block2", "std"] }
-objc2-photos-ui = { version = "0.3.2", optional = true, default-features = false, features = ["PHPicker", "std"] }
-objc2-ui-kit = { version = "0.3.2", optional = true, default-features = false, features = ["UIActivity", "UIActivityItemProvider", "UIActivityViewController", "UIApplication", "UIDocumentPickerViewController", "UIEvent", "UIFeedbackGenerator", "UIGeometry", "UIImpactFeedbackGenerator", "UINotificationFeedbackGenerator", "UIPopoverPresentationController", "UIPresentationController", "UIResponder", "UISelectionFeedbackGenerator", "UIView", "UIViewController", "UIWindow", "block2", "objc2-core-foundation", "objc2-core-graphics", "objc2-quartz-core", "objc2-uniform-type-identifiers", "std"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 async-io = { version = "2.6.0", optional = true }
@@ -210,13 +165,27 @@ zbus = { version = "5.19.0", optional = true, features = ["async-io"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = { version = "0.6.2", optional = true }
+dispatch2 = { version = "0.3.1", optional = true }
+futures-channel = { version = "0.3.34", optional = true }
 objc2 = { version = "0.6.5", optional = true }
 objc2-app-kit = { version = "0.3.2", optional = true, features = ["NSApplication", "NSButton", "NSCell", "NSControl", "NSEvent", "NSHapticFeedback", "NSImage", "NSMenu", "NSMenuItem", "NSOpenPanel", "NSPanel", "NSResponder", "NSSavePanel", "NSSharingService", "NSStatusBar", "NSStatusBarButton", "NSStatusItem", "NSView", "NSWindow", "block2", "objc2-core-foundation", "objc2-uniform-type-identifiers", "std"] }
 objc2-audio-toolbox = { version = "0.3.2", optional = true, default-features = false, features = ["AUComponent", "AudioComponent", "AudioUnitProperties", "std"] }
+objc2-av-foundation = { version = "0.3.2", optional = true, default-features = false, features = ["AVCaptureDevice", "AVCaptureInput", "AVCaptureOutputBase", "AVCaptureSession", "AVCaptureSessionPreset", "AVCaptureVideoDataOutput", "AVMediaFormat", "AVPlayer", "AVPlayerItem", "AVPlayerItemOutput", "AVPlayerLayer", "block2", "dispatch2", "objc2-core-foundation", "objc2-core-media", "objc2-core-video", "objc2-quartz-core", "std"] }
+objc2-avf-audio = { version = "0.3.2", optional = true, default-features = false, features = ["AVAudioBuffer", "AVAudioEngine", "AVAudioFormat", "AVAudioIONode", "AVAudioMixerNode", "AVAudioNode", "AVAudioPlayerNode", "AVAudioTime", "AVAudioTypes", "block2", "objc2-audio-toolbox", "std"] }
 objc2-core-audio = { version = "0.3.2", optional = true, default-features = false, features = ["AudioHardware", "std"] }
+objc2-core-foundation = { version = "0.3.2", optional = true, features = ["CFData", "CFDictionary", "CFNumber", "CFString", "block2", "std"] }
+objc2-core-graphics = { version = "0.3.2", optional = true }
+objc2-core-location = { version = "0.3.2", optional = true, default-features = false, features = ["CLError", "CLLocation", "CLLocationManager", "CLLocationManagerDelegate", "std"] }
+objc2-core-media = { version = "0.3.2", optional = true, default-features = false, features = ["CMSampleBuffer", "objc2-core-video", "std"] }
+objc2-core-video = { version = "0.3.2", optional = true, default-features = false, features = ["CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn", "objc2", "std"] }
+objc2-foundation = { version = "0.3.2", optional = true, features = ["FoundationErrors", "NSArray", "NSBundle", "NSData", "NSDate", "NSDictionary", "NSEnumerator", "NSError", "NSItemProvider", "NSObject", "NSPathUtilities", "NSProgress", "NSString", "NSURL", "NSValue", "block2", "std"] }
+objc2-media-player = { version = "0.3.2", optional = true, default-features = false, features = ["MPMediaItem", "MPNowPlayingInfoCenter", "MPRemoteCommand", "MPRemoteCommandCenter", "MPRemoteCommandEvent", "block2", "std"] }
+objc2-quartz-core = { version = "0.3.2", optional = true, features = ["CALayer", "CAShapeLayer", "CATransaction", "objc2-core-graphics"] }
 objc2-quick-look-ui = { version = "0.3.2", optional = true, default-features = false, features = ["QLPreviewItem", "QLPreviewPanel", "objc2-app-kit", "std"] }
-objc2-core-foundation = { version = "0.3.2", optional = true, features = ["block2"] }
-objc2-foundation = { version = "0.3.2", optional = true, default-features = false, features = ["NSArray", "NSData", "NSEnumerator", "NSError", "NSObject", "NSString", "NSURL", "std"] }
+objc2-security = { version = "0.3.2", optional = true, default-features = false, features = ["SecBase", "SecItem", "std"] }
+objc2-uniform-type-identifiers = { version = "0.3.2", optional = true, default-features = false, features = ["UTCoreTypes", "UTType", "std"] }
+objc2-user-notifications = { version = "0.3.2", optional = true, default-features = false, features = ["UNError", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationSound", "UNNotificationTrigger", "UNUserNotificationCenter", "block2", "std"] }
+objc2-web-kit = { version = "0.3.2", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1.6", optional = true, features = ["fs"] }

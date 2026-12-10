@@ -32,17 +32,6 @@ impl Presentation {
         self.last_sample = None;
     }
 
-    #[cfg(target_os = "android")]
-    pub fn for_replacement(&self) -> Self {
-        Self {
-            surface_generation: self.surface_generation,
-            epoch: self.epoch,
-            accepted: self.accepted,
-            last_presented_rev: self.last_presented_rev,
-            ..Self::default()
-        }
-    }
-
     pub fn surface_generation(&self) -> u64 {
         self.surface_generation
     }

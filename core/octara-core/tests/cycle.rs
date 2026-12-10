@@ -362,28 +362,6 @@ fn a_panic_in_a_write_latches_publication_failure() {
 }
 
 #[test]
-fn a_back_gesture_requires_the_same_window_contact_at_completion() {
-    use octara_core::model::interaction::input::{BackPhase, InteractionEvent};
-    let (mut app, _) = app();
-    let visits = app.build(|cx| cx.signal(0)).unwrap();
-    let window = app
-        .open_surface(SurfaceOptions::default(), move |mount| {
-            mount.on_command(mount.root(), "navigation.back", move |write| write.update(visits, |visits| *visits += 1));
-        })
-        .unwrap();
-    let gesture = |id, phase| Input::Interaction(InteractionEvent::BackGesture { id, phase });
-    assert!(app.dispatch(window, gesture(4, BackPhase::Started)).unwrap().handled);
-    assert!(!app.dispatch(window, gesture(5, BackPhase::Completed)).unwrap().handled);
-    assert!(app.dispatch(window, gesture(4, BackPhase::Progress(0.6))).unwrap().handled);
-    assert!(app.dispatch(window, gesture(4, BackPhase::Completed)).unwrap().handled);
-    assert!(!app.dispatch(window, gesture(4, BackPhase::Completed)).unwrap().handled);
-    assert!(app.dispatch(window, gesture(7, BackPhase::Started)).unwrap().handled);
-    app.dispatch(window, Input::Interaction(InteractionEvent::WindowActive(false))).unwrap();
-    assert!(!app.dispatch(window, gesture(7, BackPhase::Completed)).unwrap().handled);
-    assert_eq!(app.update(None, |write| write.get(visits)).unwrap(), 1);
-}
-
-#[test]
 fn mounted_node_handles_resolve_only_allocations_in_the_receipt() {
     use octara_core::tree::{NodeRef, Retirement};
 

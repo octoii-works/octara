@@ -8,8 +8,6 @@ use std::collections::BTreeSet;
 #[serde(rename_all = "snake_case")]
 pub enum HostSurfaceKind {
     MacOs,
-    Ios,
-    Android,
     Windows,
     Linux,
     Web,
@@ -40,8 +38,6 @@ pub struct HostCapabilities {
     pub native_popover: bool,
     pub native_symbols: bool,
     pub native_toolbar: bool,
-    pub native_nav_bar: bool,
-    pub native_tab_bar: bool,
     pub surface_materials: bool,
     #[serde(default)]
     pub registered_views: BTreeSet<String>,
@@ -54,9 +50,8 @@ impl HostCapabilities {
 
     pub fn for_surface(surface: HostSurfaceKind) -> Self {
         let look = match surface {
-            HostSurfaceKind::MacOs | HostSurfaceKind::Ios => PlatformLook::Apple,
+            HostSurfaceKind::MacOs => PlatformLook::Apple,
             HostSurfaceKind::Windows => PlatformLook::Fluent,
-            HostSurfaceKind::Android => PlatformLook::Material,
             _ => PlatformLook::Neutral,
         };
         Self { surface, look, ..Default::default() }
@@ -77,6 +72,4 @@ pub struct HostControlMetrics {
     pub text_field_height: f32,
     pub checkbox: Size,
     pub radio: Size,
-    pub navigation_bar_height: f32,
-    pub tab_bar_height: f32,
 }

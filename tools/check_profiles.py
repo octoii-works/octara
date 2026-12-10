@@ -20,7 +20,6 @@ GPU_BACKENDS = f"{GPU}|octara-host-native|octara-render-metal|octara-render-vulk
 
 # None selects defaults. An empty feature string disables all default features.
 PROFILES = [
-    ("octara", "aarch64-apple-ios-sim", "preset-mobile", 30, f"{CORE}|{GPU}"),
     ("octara", WASM, "preset-web-lite", 45, AUTHORING_FORBIDDEN),
     ("octara", "aarch64-unknown-linux-gnu", "preset-tui", 30, AUTHORING_FORBIDDEN),
     ("octara", "aarch64-unknown-linux-gnu", "preset-dst", 30, f"{CORE}|{OS}"),
@@ -37,10 +36,7 @@ PROFILES = [
     ("octara-inspect", "aarch64-apple-darwin", "software", 110, GPU_BACKENDS),
     ("octara-inspect", "aarch64-unknown-linux-gnu", "software", 110, GPU_BACKENDS),
     ("octara-host-native", "aarch64-apple-darwin", None, 140, r"wgpu|naga"),
-    ("octara-host-native", "aarch64-apple-ios", None, 140, r"wgpu|naga"),
-    ("octara-host-native", "aarch64-apple-ios-sim", None, 140, r"wgpu|naga"),
     ("octara-host-native", "aarch64-unknown-linux-gnu", None, 250, r"wgpu|naga"),
-    ("octara-host-native", "aarch64-linux-android", None, 140, r"wgpu|naga|objc2|zbus"),
     ("octara-host-native", "x86_64-pc-windows-gnu", None, 140, r"wgpu|naga|objc2|zbus"),
     ("octara-host-tui", "aarch64-apple-darwin", None, 35, TUI_HOST_FORBIDDEN),
     ("octara-host-tui", "aarch64-unknown-linux-gnu", "inline-images", 35, TUI_HOST_FORBIDDEN),

@@ -1,13 +1,13 @@
-//! Native window capture controls and UIKit screenshot notifications.
+//! Native window capture controls.
 //!
 //! Capture exclusion only covers capture APIs that respect the OS flag. In
 //! particular, newer macOS capture APIs can ignore a window's sharing policy.
 
 use std::any::Any;
 
-#[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios", target_os = "android", target_os = "windows")))]
+#[cfg(all(feature = "platform", any(target_os = "macos", target_os = "windows")))]
 use octara::module::HostSurfaceKind;
-use octara::module::{CallTicket, ModuleCall, ModuleCallCx, ModuleError, ModuleEvent, ModuleId, OctaraModule};
+use octara::module::{CallTicket, ModuleCall, ModuleCallCx, ModuleError, ModuleId, OctaraModule};
 
 use crate::platform::lease::{Leases, Restore};
 
@@ -24,36 +24,17 @@ impl ModuleCall for Protect {
     type Output = ();
 }
 
-/// The system reports a screenshot without image data.
-/// On Android, the app must declare the `android.permission.DETECT_SCREEN_CAPTURE` permission.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ScreenshotTaken;
-
-impl ModuleEvent for ScreenshotTaken {
-    const MODULE: ModuleId = ID;
-    const EVENT: &'static str = "screenshot_taken";
-}
-
 pub fn module() -> impl OctaraModule {
-    ScreenCapture { leases: Leases::default(), observer: None }
+    ScreenCapture { leases: Leases::default() }
 }
 
 struct ScreenCapture {
     leases: Leases,
-    observer: Option<Restore>,
 }
 
 impl OctaraModule for ScreenCapture {
     fn id(&self) -> ModuleId {
         ID
-    }
-
-    #[cfg(all(feature = "platform", target_os = "ios"))]
-    fn install(&mut self, cx: &mut octara::module::ModuleInstallCx<'_>) -> Result<(), ModuleError> {
-        if cx.host_kind() == HostSurfaceKind::Ios {
-            self.observer = Some(observe(cx.dispatcher()));
-        }
-        Ok(())
     }
 
     fn call(&mut self, ticket: CallTicket, request: Box<dyn Any>, cx: &mut ModuleCallCx<'_>) {
@@ -66,19 +47,11 @@ impl OctaraModule for ScreenCapture {
         }
     }
 
-    #[cfg(all(feature = "platform", target_os = "android"))]
-    fn on_lifecycle(&mut self, event: &octara::module::HostLifecycleEvent, cx: &mut octara::module::ModuleLifecycleCx<'_>) {
-        if matches!(event, octara::module::HostLifecycleEvent::ScreenshotTaken) {
-            let _ = cx.dispatcher().emit(ScreenshotTaken);
-        }
-    }
-
     fn cancel(&mut self, ticket: CallTicket) {
         self.leases.release(ticket);
     }
 
     fn shutdown(&mut self) {
-        self.observer.take();
         self.leases = Leases::default();
     }
 }
@@ -87,8 +60,6 @@ fn acquire(cx: &ModuleCallCx<'_>) -> Result<Restore, ModuleError> {
     match cx.host_kind() {
         #[cfg(all(feature = "platform", target_os = "macos"))]
         HostSurfaceKind::MacOs => macos(cx),
-        #[cfg(all(feature = "platform", target_os = "android"))]
-        HostSurfaceKind::Android => crate::platform::android::hold(cx, "octaraModuleProtectCapture", Some(0x2000)),
         #[cfg(all(feature = "platform", target_os = "windows"))]
         HostSurfaceKind::Windows => windows(cx),
         _ => Err(ModuleError::Unavailable),
@@ -147,23 +118,4 @@ fn windows(cx: &ModuleCallCx<'_>) -> Result<Restore, ModuleError> {
         }
         drop(token);
     }))
-}
-
-#[cfg(all(feature = "platform", target_os = "ios"))]
-fn observe(dispatcher: octara::module::ModuleDispatcher) -> Restore {
-    use block2::RcBlock;
-    use objc2_foundation::{NSNotification, NSNotificationCenter};
-    use objc2_ui_kit::UIApplicationUserDidTakeScreenshotNotification;
-    use std::ptr::NonNull;
-
-    let center = NSNotificationCenter::defaultCenter();
-    let block = RcBlock::new(move |_: NonNull<NSNotification>| {
-        let _ = dispatcher.emit(ScreenshotTaken);
-    });
-    // SAFETY: The notification center copies the block until removal.
-    let observer = unsafe {
-        center.addObserverForName_object_queue_usingBlock(Some(UIApplicationUserDidTakeScreenshotNotification), None, None, &block)
-    };
-    let observer: objc2::rc::Retained<objc2::runtime::AnyObject> = observer.into();
-    Restore::new(move || unsafe { center.removeObserver(&observer) })
 }

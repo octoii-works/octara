@@ -12,7 +12,7 @@ use octara::{RestartState, TaskCx, WriteCx};
 use serde::{Deserialize, Serialize};
 
 mod memory;
-#[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios", target_os = "linux")))]
+#[cfg(all(feature = "platform", any(target_os = "macos", target_os = "linux")))]
 mod native;
 #[cfg(all(feature = "platform", target_arch = "wasm32", target_os = "unknown"))]
 mod web;
@@ -107,7 +107,7 @@ struct Storage;
 trait Operation: ModuleCall<Output: Send> + Send + Sized {
     fn memory(self, store: &MockStorage) -> Result<Self::Output>;
 
-    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios", target_os = "linux")))]
+    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "linux")))]
     fn native(self) -> Result<Self::Output>;
 
     #[cfg(all(feature = "platform", target_arch = "wasm32", target_os = "unknown"))]
@@ -129,7 +129,7 @@ macro_rules! calls {
                     store.$operation(self)
                 }
 
-                #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios", target_os = "linux")))]
+                #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "linux")))]
                 fn native(self) -> Result<Self::Output> {
                     native::$operation(self)
                 }
@@ -191,7 +191,7 @@ fn call<C: Operation>(store: Option<&MockStorage>, _ticket: CallTicket, request:
         let _ = cx.reply::<C>(request.memory(store));
         return;
     }
-    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios", target_os = "linux")))]
+    #[cfg(all(feature = "platform", any(target_os = "macos", target_os = "linux")))]
     if cx.host_kind() == native::HOST {
         if let Err(error) = cx.run_worker::<C>(_ticket, octara::module::WorkerQos::Utility, move || request.native()) {
             let _ = cx.reply::<C>(Err(error));

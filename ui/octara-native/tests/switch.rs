@@ -187,7 +187,6 @@ fn unsupported_hosts_use_the_platform_look_and_invalid_native_sizes_fall_back() 
         (HostCapabilities::default(), HostControlMetrics::default(), 36.0),
         (capabilities(HostSurfaceKind::Headless), metrics(43.0, 27.0), 36.0),
         (HostCapabilities::for_surface(HostSurfaceKind::Windows), HostControlMetrics::default(), 40.0),
-        (HostCapabilities::for_surface(HostSurfaceKind::Android), HostControlMetrics::default(), 52.0),
         (capabilities(HostSurfaceKind::MacOs), metrics(f32::NAN, 20.0), 32.0),
     ] {
         let mut driver = HeadlessDriver::default();

@@ -11,17 +11,16 @@ Declare the app entry point in the library crate’s `Cargo.toml` (`[package.met
   - `octara explain [CODE] [--json]` — explain any diagnostic code (`STALE_TARGET`, `LAYOUT_LOOP`, etc.) or paste a panic/error line to decode it.
   - `octara skill install` — install/refresh this skill and generate a local [API index by module](references/api/index.md) matched to the project’s exact dependencies.
 - **Verify, audit, and drive UI (headless & live)**
-  - `octara check -p my-app [--json]` — check runtime diagnostics and frame settling across light/dark themes and phone/desktop sizes.
+  - `octara check -p my-app [--json]` — check runtime diagnostics and frame settling across light/dark themes and compact and wide viewports.
   - `octara audit -p my-app [--json]` (or `--connect SOCKET`) — detect text clipping, missing accessible names, and invalid focus targets with `provenance.file` and `provenance.line` (exit code 1 on errors).
   - `octara inspect -p my-app [--json]` (or `--connect SOCKET --receipt FILE`) — inspect the semantic tree, geometry, and frame progress. Pass `--tui` or `--gui` to open a read-only viewer. `octara inspect repro` captures reproduction archives.
   - `octara launch -p my-app --socket SOCKET --receipt FILE` — launch the native host with an Inspector Unix socket and a SHA-256 build receipt.
   - `octara run -p my-app` (or `--connect SOCKET --require-build FILE [--script FILE]`) — drive interactive `octara.inspect/1` sessions (`list_windows`, `observe`, `act`, `painted` screenshot captures).
   - `octara replay` — rebuild and verify a deterministic reproduction archive.
 - **Develop, deploy, and package**
-  - `octara dev -p my-app` — live rebuild and relaunch with persisted state (`--web` for local Wasm dev server, `--ios` for the booted iOS Simulator).
-  - `octara run ios -p my-app [--simulator | --device <id>]` — build and deploy directly to an iOS Simulator or physical device.
+  - `octara dev -p my-app` — live rebuild and relaunch with persisted state (`--web` for local Wasm dev server).
   - `octara modules merge` — merge declarative metadata from enabled `octara-modules` features and custom dependencies into Apple plists, entitlements, framework lists, and Web headers.
-  - `octara bundle <macos|ios|linux|web> -p my-app [--out-dir DIR]` — package platform apps and assets.
+  - `octara bundle <macos|linux|web> -p my-app [--out-dir DIR]` — package platform apps and assets.
   - `octara web` / `octara release` — publish standalone Web builds or prepare signed native resource packages.
 
 ## Compose views and reactive state
@@ -50,7 +49,7 @@ Declare the app entry point in the library crate’s `Cargo.toml` (`[package.met
 
 ## Window chrome, input, gestures, and platform modules
 
-- Build custom title bars with `cx.window_chrome()`, `window_drag_region(true)`, and `cx.window_geometry()`. Persist window bounds via `SurfaceOptions::persistence_key`. Configure `SurfacePresentation::level` (macOS/X11), `SurfaceOptions::non_activating_panel` (AppKit), and `SurfacePresentation::status_bar` (iOS) with `level_with` / `status_bar_with`.
+- Build custom title bars with `cx.window_chrome()`, `window_drag_region(true)`, and `cx.window_geometry()`. Persist window bounds via `SurfaceOptions::persistence_key`. Configure `SurfacePresentation::level` (macOS/X11), `SurfaceOptions::non_activating_panel` (AppKit) and bind the level with `level_with`.
 - Declare menus with `cx.menus` and keyboard chords with `cx.on_chord` sharing the same commands.
 - Use `input()` / `textarea()`, `TextInput::submit_on_enter()` + `on_submit(...)`, and `observe_composition` for IME-safe editing (`on_key` handles non-composing keys; host adapters use `octara::EditorEvent` and `EditorCommand`).
 - Handle touch and pointer interactions with `.on_gesture(...)`, `.scroll_dismisses_keyboard(...)`, `PullToRefresh`, `TextInput` keyboard traits, `.text_direction(...)`, `El::on_drag_start` / `El::draggable`, and `HostRequest::WriteClipboard { items }`.
@@ -69,7 +68,7 @@ Keep the app library (`my-app`, depending on `octara` and dev-depending on `octa
   2. Launch with `octara launch -p my-app --socket SOCKET --receipt FILE` (use a fresh socket + receipt after every source change; Cargo rebuilds do not replace an already-staged running process).
   3. Drive with `octara run --connect SOCKET --require-build FILE` using one `octara.semantic/1` JSON line per request (`list_windows` → `observe` → `act` passing the node’s `target` verbatim). Use `octara.inspect/1` for capture and diagnostics. Look up payloads with `octara vocab AgentRequest` and `octara vocab AgentAction`.
   4. Verify `delivery`, `progress.settled`, `progress.committed_frame`, and `progress.presented_frame`, then confirm state with a follow-up `observe` (or a `painted` capture for pixels). On `STALE_TARGET`, re-observe before retrying.
-- Native hosts render with Metal and `CAMetalDisplayLink` on macOS and iOS. The Web host uses DOM with optional WebGPU. Use Release builds when measuring frame timing.
+- Native hosts render with Metal and `CAMetalDisplayLink` on macOS. The Web host uses DOM with optional WebGPU. Use Release builds when measuring frame timing.
 
 ## Fast debug and test builds
 

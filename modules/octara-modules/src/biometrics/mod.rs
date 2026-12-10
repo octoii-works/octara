@@ -5,10 +5,9 @@
 //! your relying party, then submit the returned assertion for server verification.
 //! WebAuthn user verification can use the authenticator's PIN or device unlock.
 //!
-//! When packaging for iOS, set `face_id_usage_description` under
-//! `[modules."octara.biometrics"]` in `octara.toml`. On Linux, fprintd uses
-//! the current user's enrolled fingerprints and checks desktop authorization
-//! through polkit. Prompt the user to touch their fingerprint reader in your UI.
+//! On Linux, fprintd uses the current user's enrolled fingerprints and checks
+//! desktop authorization through polkit. Prompt the user to touch their
+//! fingerprint reader in your UI.
 //!
 //! Calls redact their arguments and replies from inspection and replay. Use
 //! [mock] with `default-features = false` for a pure Rust headless dependency.
@@ -18,7 +17,7 @@ use std::{any::Any, collections::VecDeque};
 use octara::module::{CallTicket, ModuleCall, ModuleCallCx, ModuleError, ModuleId, OctaraModule};
 use octara::{Redacted, SensitiveCx};
 
-#[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 mod apple;
 #[cfg(all(feature = "platform", target_os = "linux"))]
 mod linux;
@@ -199,10 +198,8 @@ fn route(mock: Option<&mut MockBiometrics>, ticket: CallTicket, request: Box<dyn
 
 fn capability(ticket: CallTicket, cx: &mut ModuleCallCx<'_>) -> Result<(), ModuleError> {
     match cx.host_kind() {
-        #[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
-        octara::module::HostSurfaceKind::Ios | octara::module::HostSurfaceKind::MacOs => {
-            cx.reply::<GetBiometricCapability>(Ok(apple::capability()))
-        }
+        #[cfg(all(feature = "platform", target_os = "macos"))]
+        octara::module::HostSurfaceKind::MacOs => cx.reply::<GetBiometricCapability>(Ok(apple::capability())),
         #[cfg(all(feature = "platform", target_os = "linux"))]
         octara::module::HostSurfaceKind::Linux => cx.run_async::<GetBiometricCapability, _>(ticket, |_| linux::capability()),
         #[cfg(all(feature = "platform", target_arch = "wasm32", target_os = "unknown"))]
@@ -216,11 +213,10 @@ fn capability(ticket: CallTicket, cx: &mut ModuleCallCx<'_>) -> Result<(), Modul
 
 fn authenticate(call: Authenticate, ticket: CallTicket, cx: &mut ModuleCallCx<'_>) -> Result<(), ModuleError> {
     match (cx.host_kind(), call) {
-        #[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
-        (octara::module::HostSurfaceKind::Ios | octara::module::HostSurfaceKind::MacOs, Authenticate::Native { reason }) => cx
-            .run_async::<Authenticate, _>(ticket, |_| {
-                apple::authenticate(SensitiveCx::with("pass the reason to the native biometric prompt", |cx| cx.into_inner(reason)))
-            }),
+        #[cfg(all(feature = "platform", target_os = "macos"))]
+        (octara::module::HostSurfaceKind::MacOs, Authenticate::Native { reason }) => cx.run_async::<Authenticate, _>(ticket, |_| {
+            apple::authenticate(SensitiveCx::with("pass the reason to the native biometric prompt", |cx| cx.into_inner(reason)))
+        }),
         #[cfg(all(feature = "platform", target_os = "linux"))]
         (octara::module::HostSurfaceKind::Linux, Authenticate::Native { .. }) => {
             cx.run_async::<Authenticate, _>(ticket, linux::authenticate)

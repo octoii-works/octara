@@ -69,14 +69,7 @@ unsafe impl OsWindow for X11Window {
         }
     }
 
-    fn apply_presentation(
-        &mut self,
-        title: &str,
-        scheme: ColorScheme,
-        _material: WindowMaterial,
-        _status: StatusBarStyle,
-        level: WindowLevel,
-    ) {
+    fn apply_presentation(&mut self, title: &str, scheme: ColorScheme, _material: WindowMaterial, level: WindowLevel) {
         let native = &self.native;
         let conn = &native.conn;
         let atoms = &native.atoms;

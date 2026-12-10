@@ -20,7 +20,6 @@ pub use crate::model::scene::identity::SurfaceId;
 use crate::model::scene::identity::{LogicalGroupKey, SurfaceRev, TreeId, ViewportRev};
 use crate::model::scene::scroll::ScrollState;
 use crate::model::surface::native::TypedNativeEvent;
-pub use crate::model::surface::surface::StatusBarStyle;
 pub use crate::model::surface::surface::SurfaceChromeMetrics;
 pub use crate::model::surface::surface::SurfacePresentation;
 pub use crate::model::surface::surface::SystemPreferences;
@@ -361,6 +360,5 @@ pub struct SurfaceRuntime {
     pub(crate) keyboard_open: bool,
     pub(crate) scroll_engine: ScrollEngine,
     pub(crate) text: TextInteraction,
-    pub(crate) back: Option<(u64, HandlerId)>,
     edit: Option<PendingEdit>,
 }

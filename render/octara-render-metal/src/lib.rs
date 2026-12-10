@@ -1,6 +1,6 @@
 //! Apple7 frame rendering through the Metal 4 and Metal 3.2 submission APIs.
 
-#![cfg(any(target_os = "macos", target_os = "ios"))]
+#![cfg(target_os = "macos")]
 
 mod assets;
 mod context;

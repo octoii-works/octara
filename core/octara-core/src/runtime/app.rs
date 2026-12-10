@@ -17,7 +17,7 @@ use crate::model::surface::host::capabilities::{HostCapabilities, HostControlMet
 use crate::model::surface::host::{HostCommand, HostReply};
 use crate::model::surface::menu::Menu;
 use crate::model::surface::native::TypedNativeCommand;
-use crate::model::surface::surface::{StatusBarStyle, SurfaceChrome, WindowMaterial};
+use crate::model::surface::surface::{SurfaceChrome, WindowMaterial};
 use crate::model::surface::surface::{
     SurfaceGeometry, SurfaceGeometryRequest, SurfacePresentation, SystemPreferences, UserAttention, WindowLevel,
 };
@@ -73,7 +73,6 @@ pub(crate) enum PresentationUpdate {
     Title(Arc<str>),
     Theme(Box<Theme>),
     Material(WindowMaterial),
-    StatusBar(StatusBarStyle),
     Level(WindowLevel),
     All(Box<SurfacePresentation>),
 }
@@ -84,7 +83,6 @@ impl PresentationUpdate {
             Self::Title(title) => presentation.title = title,
             Self::Theme(theme) => presentation.theme = *theme,
             Self::Material(material) => presentation.material = material,
-            Self::StatusBar(status_bar) => presentation.status_bar = status_bar,
             Self::Level(level) => presentation.level = level,
             Self::All(next) => *presentation = *next,
         }

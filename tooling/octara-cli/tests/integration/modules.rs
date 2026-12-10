@@ -7,14 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-const FILES: &[&str] = &[
-    "ios/Info.plist",
-    "ios/Module.entitlements",
-    "macos/Info.plist",
-    "macos/Module.entitlements",
-    "apple-frameworks.json",
-    "web-headers.json",
-];
+const FILES: &[&str] = &["macos/Info.plist", "macos/Module.entitlements", "apple-frameworks.json", "web-headers.json"];
 
 struct Workspace(tempfile::TempDir);
 
@@ -84,19 +77,7 @@ fn apple_plist_defaults_apply_without_modules() {
     let app = w.package("app", "");
     let out = w.merge(&app, "defaults", &[]);
 
-    let scene = [("UIApplicationSupportsMultipleScenes", plist::Value::Boolean(false))].into_iter().collect();
-    assert_eq!(
-        plist(&out, "ios/Info.plist"),
-        [
-            ("MinimumOSVersion", "18.4".into()),
-            ("CADisableMinimumFrameDurationOnPhone", plist::Value::Boolean(true)),
-            ("UIApplicationSceneManifest", plist::Value::Dictionary(scene)),
-        ]
-        .into_iter()
-        .collect()
-    );
     assert_eq!(plist(&out, "macos/Info.plist"), [("LSMinimumSystemVersion", "15.4")].into_iter().collect());
-    assert!(plist(&out, "ios/Module.entitlements").is_empty());
     assert!(plist(&out, "macos/Module.entitlements").is_empty());
 }
 
@@ -130,25 +111,18 @@ universal_links = ["Links.Example.test", "*.content.example.test"]
         .to_file_xml(&base)
         .unwrap();
 
-    let out = w.merge(&app, "package", &["--ios-info-plist", "base.plist"]);
+    let out = w.merge(&app, "package", &["--macos-info-plist", "base.plist"]);
     assert_eq!(fs::read(out.join("assets/icons/mark.png")).unwrap(), b"mark");
     assert_eq!(fs::read(out.join("assets/body.woff2")).unwrap(), b"body");
-    let ios = plist(&out, "ios/Info.plist");
-    let types = ios["CFBundleURLTypes"].as_array().unwrap();
+    let macos = plist(&out, "macos/Info.plist");
+    let types = macos["CFBundleURLTypes"].as_array().unwrap();
     assert_eq!(types.len(), 2);
     assert_eq!(types[0], existing);
     assert_eq!(types[1].as_dictionary().unwrap()["CFBundleURLSchemes"], plist::Value::Array(vec!["octara+docs".into()]));
-    let macos = plist(&out, "macos/Info.plist");
     assert_eq!(
-        macos["CFBundleURLTypes"].as_array().unwrap()[0].as_dictionary().unwrap()["CFBundleURLSchemes"],
-        plist::Value::Array(vec!["octara".into(), "octara+docs".into()])
+        plist(&out, "macos/Module.entitlements")["com.apple.developer.associated-domains"],
+        plist::Value::Array(vec!["applinks:*.content.example.test".into(), "applinks:links.example.test".into()])
     );
-    for tag in ["ios", "macos"] {
-        assert_eq!(
-            plist(&out, &format!("{tag}/Module.entitlements"))["com.apple.developer.associated-domains"],
-            plist::Value::Array(vec!["applinks:*.content.example.test".into(), "applinks:links.example.test".into()])
-        );
-    }
     assert_eq!(
         fs::read_to_string(out.join("linux/desktop-entry.conf")).unwrap(),
         "MimeType=x-scheme-handler/octara;x-scheme-handler/octara+docs;\n"
@@ -186,16 +160,13 @@ fn minimum_os_versions_preserve_module_declarations_and_app_variables() {
         "one",
         "",
         r#"
-[ios.info_plist]
-MinimumOSVersion = "${ios_minimum}"
 [macos.info_plist]
-LSMinimumSystemVersion = "15.6"
+LSMinimumSystemVersion = "${minimum_version}"
 "#,
     );
-    fs::write(app.join("octara.toml"), "[modules.\"fixture.one\"]\nios_minimum = \"18.6\"\n").unwrap();
+    fs::write(app.join("octara.toml"), "[modules.\"fixture.one\"]\nminimum_version = \"15.6\"\n").unwrap();
 
     let out = w.merge(&app, "declared", &[]);
-    assert_eq!(plist(&out, "ios/Info.plist")["MinimumOSVersion"].as_string(), Some("18.6"));
     assert_eq!(plist(&out, "macos/Info.plist")["LSMinimumSystemVersion"].as_string(), Some("15.6"));
 }
 
@@ -225,10 +196,10 @@ build-only = { path = "../build-only" }
         "left",
         deep,
         r#"
-[ios.info_plist]
+[macos.info_plist]
 Common = 42
 [apple.frameworks]
-ios = ["PhotosUI", "Metal"]
+macos = ["AVFoundation", "Metal"]
 [web.headers]
 permissions_policy = ["camera=()", "geolocation=()"]
 "#,
@@ -237,10 +208,10 @@ permissions_policy = ["camera=()", "geolocation=()"]
         "right",
         deep,
         r#"
-[ios.info_plist]
+[macos.info_plist]
 Common = 42
 [apple.frameworks]
-ios = ["Metal", "Metal"]
+macos = ["Metal", "Metal"]
 [web.headers]
 "Permissions-Policy" = ["camera=()", "microphone=()"]
 "#,
@@ -249,13 +220,13 @@ ios = ["Metal", "Metal"]
         "deep",
         "",
         r#"
-[ios.info_plist]
-NSPhotoLibraryUsageDescription = "${description} for ${name}/${name}"
+[macos.info_plist]
+NSMicrophoneUsageDescription = "${description} for ${name}/${name}"
 Nested = { use = "${enabled}", numbers = "${numbers}" }
-[ios.entitlements]
+[macos.entitlements]
 "com.example.entitlement" = "${enabled}"
 [apple.frameworks]
-ios = ["${framework}"]
+macos = ["${framework}"]
 [web.headers]
 "x-fixture" = "${name}"
 "#,
@@ -265,7 +236,7 @@ ios = ["${framework}"]
         "",
         "[macos.entitlements]\n\"com.apple.security.files.user-selected.read-write\" = true\n[apple.frameworks]\nmacos = [\"AppKit\"]",
     );
-    w.module("optional", "", "[ios.info_plist]\nOptional = true");
+    w.module("optional", "", "[macos.info_plist]\nOptional = true");
     for name in ["unrelated", "dev-only", "build-only"] {
         fs::write(w.package(name, "").join("octara-module.toml"), "deliberately invalid manifest").unwrap();
     }
@@ -286,19 +257,18 @@ framework = "UniformTypeIdentifiers"
 
     let manifest = w.path().join("Cargo.toml");
     let out = w.merge(w.path(), "artifacts/first", &["--manifest-path", manifest.to_str().unwrap(), "-p", "app"]);
-    let info = plist(&out, "ios/Info.plist");
+    let info = plist(&out, "macos/Info.plist");
     assert_eq!(info["Common"].as_signed_integer(), Some(42));
-    assert_eq!(info["NSPhotoLibraryUsageDescription"].as_string(), Some("A < B & ${literal} for Example/Example"));
+    assert_eq!(info["NSMicrophoneUsageDescription"].as_string(), Some("A < B & ${literal} for Example/Example"));
     assert!(info.get("Optional").is_none());
     let nested = info["Nested"].as_dictionary().unwrap();
     assert_eq!(nested["use"].as_boolean(), Some(true));
     let numbers = nested["numbers"].as_array().unwrap();
     assert_eq!(numbers[1].as_signed_integer(), Some(2));
-    assert_eq!(plist(&out, "ios/Module.entitlements")["com.example.entitlement"].as_boolean(), Some(true));
-    assert_eq!(info["MinimumOSVersion"].as_string(), Some("18.4"));
-    assert_eq!(plist(&out, "macos/Info.plist")["LSMinimumSystemVersion"].as_string(), Some("15.4"));
+    assert_eq!(plist(&out, "macos/Module.entitlements")["com.example.entitlement"].as_boolean(), Some(true));
+    assert_eq!(info["LSMinimumSystemVersion"].as_string(), Some("15.4"));
     assert_eq!(plist(&out, "macos/Module.entitlements")["com.apple.security.files.user-selected.read-write"].as_boolean(), Some(true));
-    assert_eq!(json(&out, "apple-frameworks.json"), json!({"ios": ["Metal", "PhotosUI", "UniformTypeIdentifiers"], "macos": ["AppKit"]}));
+    assert_eq!(json(&out, "apple-frameworks.json"), json!({"macos": ["AVFoundation", "AppKit", "Metal", "UniformTypeIdentifiers"]}));
     assert_eq!(
         json(&out, "web-headers.json"),
         json!({"permissions-policy": ["camera=()", "geolocation=()", "microphone=()"], "x-fixture": "Example"})
@@ -309,11 +279,11 @@ framework = "UniformTypeIdentifiers"
         assert_eq!(fs::read(out.join(file)).unwrap(), fs::read(same.join(file)).unwrap(), "{file}");
     }
     let enabled = w.merge(&app, "enabled", &["--features", "optional", "--locked"]);
-    assert_eq!(plist(&enabled, "ios/Info.plist")["Optional"].as_boolean(), Some(true));
+    assert_eq!(plist(&enabled, "macos/Info.plist")["Optional"].as_boolean(), Some(true));
     let existing = w.run(&app, "second", &[]);
     assert_eq!(existing.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&existing.stderr).contains("choose a new output directory"));
-    assert_eq!(fs::read(out.join("ios/Info.plist")).unwrap(), fs::read(same.join("ios/Info.plist")).unwrap());
+    assert_eq!(fs::read(out.join("macos/Info.plist")).unwrap(), fs::read(same.join("macos/Info.plist")).unwrap());
 }
 
 #[test]
@@ -326,48 +296,37 @@ fn base_files_preserve_bundle_metadata_and_add_module_values() {
         "one",
         "",
         r#"
-[ios.info_plist]
-NSCameraUsageDescription = "${camera}"
-NSPhotoLibraryUsageDescription = "Choose a photo"
-[ios.entitlements]
-"com.apple.developer.applesignin" = ["Default"]
 [macos.info_plist]
+NSCameraUsageDescription = "${camera}"
 NSMicrophoneUsageDescription = "Record a note"
 [macos.entitlements]
 "com.apple.security.files.user-selected.read-write" = true
+"com.apple.security.application-groups" = ["group.com.example.mac"]
 "#,
     );
     fs::write(app.join("octara.toml"), "[modules.\"fixture.one\"]\ncamera = \"Scan a code\"\n").unwrap();
 
-    let mut ios_info: plist::Dictionary = [
-        ("CFBundleIdentifier", "com.example.ios"),
+    let mut macos_info: plist::Dictionary = [
+        ("CFBundleIdentifier", "com.example.mac"),
         ("CFBundleExecutable", "$(EXECUTABLE_NAME)"),
         ("CFBundleShortVersionString", "1.2.3"),
         ("CFBundleVersion", "42"),
-        ("MinimumOSVersion", "$(IPHONEOS_DEPLOYMENT_TARGET)"),
+        ("LSMinimumSystemVersion", "$(MACOSX_DEPLOYMENT_TARGET)"),
         ("NSCameraUsageDescription", "Scan a code"),
         ("AppSetting", "${literal}"),
     ]
     .into_iter()
     .collect();
     let url_type = [("CFBundleURLSchemes", Plist::Array(vec!["example".into()]))].into_iter().collect();
-    ios_info.insert("CFBundleURLTypes".into(), Plist::Array(vec![Plist::Dictionary(url_type)]));
-    ios_info.insert("CADisableMinimumFrameDurationOnPhone".into(), Plist::Boolean(false));
-    let scene = [("UIApplicationSupportsMultipleScenes", Plist::Boolean(true))].into_iter().collect();
-    ios_info.insert("UIApplicationSceneManifest".into(), Plist::Dictionary(scene));
-    let ios_entitlements: plist::Dictionary =
-        [("keychain-access-groups", Plist::Array(vec!["$(AppIdentifierPrefix)com.example.ios".into()]))].into_iter().collect();
-    let macos_info: plist::Dictionary = [
-        ("CFBundleIdentifier", "com.example.mac".into()),
-        ("LSMinimumSystemVersion", "15.3".into()),
-        ("AppData", Plist::Data(vec![0, 255])),
+    macos_info.insert("CFBundleURLTypes".into(), Plist::Array(vec![Plist::Dictionary(url_type)]));
+    macos_info.insert("AppData".into(), Plist::Data(vec![0, 255]));
+    let macos_entitlements: plist::Dictionary = [
+        ("com.apple.security.app-sandbox", Plist::Boolean(true)),
+        ("keychain-access-groups", Plist::Array(vec!["$(AppIdentifierPrefix)com.example.mac".into()])),
     ]
     .into_iter()
     .collect();
-    let macos_entitlements: plist::Dictionary = [("com.apple.security.app-sandbox", Plist::Boolean(true))].into_iter().collect();
     let bases = [
-        ("--ios-info-plist", "iOS Info.plist", "ios/Info.plist", &ios_info),
-        ("--ios-entitlements", "iOS.entitlements", "ios/Module.entitlements", &ios_entitlements),
         ("--macos-info-plist", "macOS Info.plist", "macos/Info.plist", &macos_info),
         ("--macos-entitlements", "macOS.entitlements", "macos/Module.entitlements", &macos_entitlements),
     ];
@@ -389,13 +348,15 @@ NSMicrophoneUsageDescription = "Record a note"
         for (key, value) in base {
             assert_eq!(merged.get(key), Some(value), "{output}: {key}");
         }
-        assert_eq!(merged.len(), base.len() + 1, "{output}");
         assert_eq!(&plist(w.path(), input), base);
     }
-    assert_eq!(plist(&out, "ios/Info.plist")["NSPhotoLibraryUsageDescription"].as_string(), Some("Choose a photo"));
-    assert_eq!(plist(&out, "ios/Module.entitlements")["com.apple.developer.applesignin"], Plist::Array(vec!["Default".into()]));
-    assert_eq!(plist(&out, "macos/Info.plist")["NSMicrophoneUsageDescription"].as_string(), Some("Record a note"));
-    assert_eq!(plist(&out, "macos/Module.entitlements")["com.apple.security.files.user-selected.read-write"].as_boolean(), Some(true));
+    let info = plist(&out, "macos/Info.plist");
+    assert_eq!(info.len(), macos_info.len() + 1);
+    assert_eq!(info["NSMicrophoneUsageDescription"].as_string(), Some("Record a note"));
+    let entitlements = plist(&out, "macos/Module.entitlements");
+    assert_eq!(entitlements.len(), macos_entitlements.len() + 2);
+    assert_eq!(entitlements["com.apple.security.files.user-selected.read-write"].as_boolean(), Some(true));
+    assert_eq!(entitlements["com.apple.security.application-groups"], Plist::Array(vec!["group.com.example.mac".into()]));
 }
 
 #[test]
@@ -442,7 +403,7 @@ fn configured_optional_entitlement_conflicts_with_an_incompatible_base() {
 fn invalid_base_files_leave_no_artifacts() {
     let w = Workspace::new();
     let app = w.package("app", "");
-    let args = ["--ios-info-plist", "Base.plist"];
+    let args = ["--macos-info-plist", "Base.plist"];
     let base = app.join("Base.plist");
     for invalid in [None, Some(b"<?xml version=\"1.0\"?><plist><dict>".as_slice())] {
         if let Some(bytes) = invalid {
@@ -490,11 +451,11 @@ fn disagreements_report_both_modules_and_leave_no_artifacts() {
 fn missing_variables_report_the_expansion_site_and_app_config() {
     let w = Workspace::new();
     let app = w.package("app", "[dependencies]\none = { path = \"../one\" }");
-    w.module("one", "", "[ios.info_plist]\nNested = [{ usage = \"${description}\" }]");
+    w.module("one", "", "[macos.info_plist]\nNested = [{ usage = \"${description}\" }]");
     fs::write(app.join("octara.toml"), "[modules.\"fixture.other\"]\ndescription = \"another module's setting\"\n").unwrap();
     let stderr = w.error(&app, &[]);
     for text in
-        ["[MODULE_VARIABLE_MISSING]", "ios.info_plist.Nested[0].usage", "${description}", "[modules.\"fixture.one\"]", "octara.toml"]
+        ["[MODULE_VARIABLE_MISSING]", "macos.info_plist.Nested[0].usage", "${description}", "[modules.\"fixture.one\"]", "octara.toml"]
     {
         assert!(stderr.contains(text), "{stderr}");
     }
@@ -509,13 +470,13 @@ fn schema_and_platform_field_validation_run_before_output() {
     assert!(w.error(&app, &[]).contains("unsupported module schema 2"));
 
     for (fields, expected) in [
-        ("[ios.info_plsit]\nName = \"App\"", "info_plsit"),
-        ("[apple.frameworks]\nios = [false]", "invalid framework name"),
-        ("[ios.info_plist]\nName = \"${unfinished\"", "unclosed"),
-        ("[ios.info_plist]\nName = \"App ${flag}\"", "needs a string"),
-        ("[ios.optional_entitlements]\nName = \"App ${flag}\"", "must be a whole"),
-        ("[ios.optional_entitlements]\nName = [\"${flag}\"]", "must be a whole"),
-        ("[ios.optional_entitlements]\nName = \"${wrong name}\"", "must be a whole"),
+        ("[macos.info_plsit]\nName = \"App\"", "info_plsit"),
+        ("[apple.frameworks]\nmacos = [false]", "invalid framework name"),
+        ("[macos.info_plist]\nName = \"${unfinished\"", "unclosed"),
+        ("[macos.info_plist]\nName = \"App ${flag}\"", "needs a string"),
+        ("[macos.optional_entitlements]\nName = \"App ${flag}\"", "must be a whole"),
+        ("[macos.optional_entitlements]\nName = [\"${flag}\"]", "must be a whole"),
+        ("[macos.optional_entitlements]\nName = \"${wrong name}\"", "must be a whole"),
         (
             r#"[web.headers]
 "X-Name" = "abc\r\ndef""#,

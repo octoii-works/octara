@@ -8,7 +8,7 @@ use octara::runtime::{Input, SurfaceId};
 use octara::tree::editor::{Composition, EditorSlot};
 use octara_core::model::interaction::input::{CursorStyle, DragItem};
 use octara_core::model::scene::geometry::{Rect, SurfaceViewport};
-use octara_core::model::scene::identity::{EditorSessionId, FrameStamp, TargetGuard};
+use octara_core::model::scene::identity::{EditorSessionId, FrameStamp};
 use octara_core::model::scene::paint::Image;
 use octara_core::model::scene::text::TextGeometry;
 use octara_core::model::surface::clipboard::{ClipboardItem, ClipboardKinds};
@@ -17,7 +17,7 @@ use octara_core::model::surface::host::HostReply;
 use octara_core::model::surface::host::capabilities::{HostCapabilities, HostControlMetrics};
 use octara_core::model::surface::menu::Menu;
 use octara_core::model::surface::modal::ModalRequest;
-use octara_core::model::surface::surface::{StatusBarStyle, SurfaceChrome, SurfaceChromeMetrics, WindowMaterial};
+use octara_core::model::surface::surface::{SurfaceChrome, SurfaceChromeMetrics, WindowMaterial};
 use octara_core::model::surface::surface::{SurfaceGeometry, SurfaceGeometryRequest, TextHintingPreference, UserAttention, WindowLevel};
 use octara_core::model::theme::{Color, ColorScheme};
 use octara_render::OutputColor;
@@ -30,41 +30,33 @@ use std::time::{Duration, Instant};
 mod events;
 pub use events::{FileDropPhase, HostWake, LoopState, PlatformEvent, PlatformKey, PlatformSender, PointerPhase, ShellDriver};
 
-#[cfg(target_os = "android")]
-pub(crate) mod android;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 mod apple_controls;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 mod apple_frame_clock;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 mod apple_materials;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub(crate) mod apple_media;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 mod apple_overlay;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 mod apple_preferences;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub(crate) mod apple_symbols;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub(crate) mod apple_transport;
-#[cfg(target_os = "ios")]
-mod ios;
 #[cfg(target_os = "linux")]
 pub(crate) mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 mod scheduling;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 mod system_overlay_touch_gate;
 #[cfg(target_os = "windows")]
 pub(crate) mod windows;
 
-#[cfg(target_os = "android")]
-use android as platform;
-#[cfg(target_os = "ios")]
-use ios as platform;
 #[cfg(target_os = "linux")]
 use linux as platform;
 #[cfg(target_os = "linux")]
@@ -78,13 +70,13 @@ pub fn create_os_host() -> Box<dyn OsHost> {
     platform::create()
 }
 
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub(crate) use octara_render_metal::MappedMetalFrame as MappedRenderFrame;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub use octara_render_metal::{MetalDrawableTarget as Drawable, RenderDevice, RenderSurface};
-#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+#[cfg(not(target_os = "macos"))]
 pub(crate) use octara_render_vulkan::MappedVulkanFrame as MappedRenderFrame;
-#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+#[cfg(not(target_os = "macos"))]
 pub use octara_render_vulkan::{RenderDevice, RenderSurface, VulkanDrawableTarget as Drawable};
 
 pub type DrawableAcquisition = octara_render::presentation::DrawableAcquisition<Drawable>;
@@ -103,7 +95,7 @@ pub struct HostEvent {
 
 pub type WindowHostEvent = Input;
 pub type RequestCleanup = Box<dyn FnOnce()>;
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub type NativeHitTest = Box<dyn Fn(octara_core::model::scene::geometry::Point) -> bool>;
 
 /// Current editor state is borrowed from the tree only for the duration of synchronization.
@@ -130,20 +122,17 @@ pub trait OsHost {
     fn capabilities(&self) -> HostCapabilities {
         let surface = self.module_surface_kind();
         let mut capabilities = HostCapabilities::for_surface(surface);
-        if matches!(surface, HostSurfaceKind::MacOs | HostSurfaceKind::Ios) {
+        if surface == HostSurfaceKind::MacOs {
             capabilities.native_popup_menu = true;
             capabilities.native_alert = true;
             capabilities.native_date_picker = true;
             capabilities.native_color_picker = true;
+            capabilities.native_sheet = true;
+            capabilities.native_popover = true;
+            capabilities.native_toolbar = true;
         }
-
-        capabilities.native_sheet = matches!(surface, HostSurfaceKind::MacOs | HostSurfaceKind::Ios);
-        capabilities.native_popover = matches!(surface, HostSurfaceKind::MacOs | HostSurfaceKind::Ios);
-        capabilities.native_toolbar = surface == HostSurfaceKind::MacOs;
-        capabilities.native_nav_bar = surface == HostSurfaceKind::Ios;
-        capabilities.native_tab_bar = surface == HostSurfaceKind::Ios;
         capabilities.surface_materials = self.supports_surface_materials();
-        capabilities.native_symbols = matches!(surface, HostSurfaceKind::MacOs | HostSurfaceKind::Ios | HostSurfaceKind::Linux);
+        capabilities.native_symbols = matches!(surface, HostSurfaceKind::MacOs | HostSurfaceKind::Linux);
         capabilities
     }
 
@@ -151,8 +140,7 @@ pub trait OsHost {
         Ok(())
     }
 
-    fn control_metrics(&self, text_scale: f32) -> HostControlMetrics {
-        let scale = if text_scale.is_finite() { text_scale.max(1.0) } else { 1.0 };
+    fn control_metrics(&self, _text_scale: f32) -> HostControlMetrics {
         use octara_core::model::scene::geometry::Size;
         match self.module_surface_kind() {
             HostSurfaceKind::MacOs => HostControlMetrics {
@@ -167,21 +155,6 @@ pub trait OsHost {
                 text_field_height: 28.0,
                 checkbox: Size::new(16.0, 16.0),
                 radio: Size::new(16.0, 16.0),
-                ..Default::default()
-            },
-            HostSurfaceKind::Ios => HostControlMetrics {
-                switch: Size::new(51.0, 31.0),
-                slider_height: 31.0,
-                slider_track_height: 4.0,
-                slider_thumb: Size::new(28.0, 28.0),
-                segmented_height: 32.0 * scale,
-                spinner: Size::new(20.0, 20.0),
-                progress_height: 4.0,
-                button_height: 44.0 * scale,
-                text_field_height: 44.0 * scale,
-                navigation_bar_height: 44.0,
-                tab_bar_height: 49.0,
-                ..Default::default()
             },
             _ => HostControlMetrics::default(),
         }
@@ -196,7 +169,7 @@ pub trait OsHost {
     fn follows_window_focus(&self) -> bool {
         false
     }
-    /// Whether the platform can attach new windows, such as when a mobile scene is connected.
+    /// Whether the platform can attach new windows.
     fn is_ready(&self) -> bool {
         true
     }
@@ -305,7 +278,7 @@ pub unsafe trait OsWindow {
     #[cfg(target_os = "windows")]
     fn set_maximize_hit_region(&mut self, _region: Option<octara_core::model::scene::geometry::Rect>) {}
     fn set_transparent(&mut self, _transparent: bool) {}
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    #[cfg(target_os = "macos")]
     fn set_native_hit_test(&mut self, _hit_test: NativeHitTest) {}
     fn is_focused(&self) -> bool {
         false
@@ -320,9 +293,6 @@ pub unsafe trait OsWindow {
         None
     }
     fn presentation(&mut self) -> Option<&mut dyn SurfacePresenter> {
-        None
-    }
-    fn scene(&mut self) -> Option<&mut dyn SurfaceScene> {
         None
     }
     fn chrome_host(&mut self) -> Option<&mut dyn WindowChromeHost> {
@@ -342,15 +312,7 @@ pub unsafe trait OsWindow {
         SurfaceGeometry { size: viewport.size, scale: viewport.scale, ..SurfaceGeometry::default() }
     }
     fn set_window_geometry(&mut self, _geometry: SurfaceGeometryRequest) {}
-    fn apply_presentation(
-        &mut self,
-        _title: &str,
-        _color_scheme: ColorScheme,
-        _material: WindowMaterial,
-        _status_bar: StatusBarStyle,
-        _level: WindowLevel,
-    ) {
-    }
+    fn apply_presentation(&mut self, _title: &str, _color_scheme: ColorScheme, _material: WindowMaterial, _level: WindowLevel) {}
     fn focus(&mut self) {}
     #[cfg(target_os = "linux")]
     fn activate(&mut self, _token: Option<&str>) {
@@ -390,15 +352,6 @@ pub trait WindowModals {
     /// Returns the modal for host fallback when this backend cannot display it.
     fn present_modal(&mut self, id: CallTicket, modal: ModalRequest) -> Option<ModalRequest>;
     fn dismiss_modal(&mut self, id: CallTicket);
-}
-
-pub trait SurfaceScene {
-    fn viewport(&self, viewport: SurfaceViewport) -> SurfaceViewport;
-    fn keyboard_open(&self) -> bool;
-    fn sync_back(&mut self, owner: Option<TargetGuard>);
-    fn did_present(&mut self);
-    fn set_suspended(&mut self, suspended: bool);
-    fn drain_scene_events(&mut self, out: &mut Vec<WindowHostEvent>);
 }
 
 /// The predicted scanout time and current interval reported by the platform clock.

@@ -1,18 +1,17 @@
 //! System browser surfaces for ordinary web pages and OAuth authentication.
 
-#[cfg(all(feature = "platform", any(target_os = "macos", target_os = "ios", target_os = "android")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 use octara::module::HostSurfaceKind;
 use octara::module::{CallTicket, ModuleCall, ModuleCallCx, ModuleError, ModuleId, OctaraModule};
 use std::any::Any;
 
-#[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 #[path = "web_browser/apple.rs"]
 mod apple;
 
 pub const ID: ModuleId = ModuleId("octara.web_browser");
 
-/// Opens an HTTP(S) page in Safari View Controller on iOS, a Custom Tab on
-/// Android, or the system browser on macOS.
+/// Opens an HTTP(S) page in the system browser on macOS.
 pub struct Open {
     pub url: String,
 }
@@ -21,8 +20,6 @@ pub struct Open {
 pub enum OpenOutcome {
     /// The platform launched an external surface whose dismissal isn't reported.
     Opened,
-    /// The user dismissed the in-app browser.
-    Dismissed,
 }
 
 impl ModuleCall for Open {
@@ -60,7 +57,7 @@ impl OctaraModule for Browser {
 
     fn call(&mut self, ticket: CallTicket, request: Box<dyn Any>, cx: &mut ModuleCallCx<'_>) {
         let result = match request.downcast::<Open>() {
-            Ok(request) => open(ticket, cx, &request.url),
+            Ok(request) => open(cx, &request.url),
             Err(request) => cx.downcast::<Authenticate>(request).and_then(|request| authenticate(ticket, cx, request)),
         };
         if let Err(error) = result {
@@ -84,19 +81,11 @@ fn valid_scheme(scheme: &str) -> bool {
         && !["http", "https", "file", "data", "javascript"].iter().any(|reserved| scheme.eq_ignore_ascii_case(reserved))
 }
 
-fn open(_ticket: CallTicket, cx: &mut ModuleCallCx<'_>, raw: &str) -> Result<(), ModuleError> {
+fn open(cx: &mut ModuleCallCx<'_>, raw: &str) -> Result<(), ModuleError> {
     let _url = validate_url(raw, false)?;
     match cx.host_kind() {
-        #[cfg(all(feature = "platform", target_os = "ios"))]
-        HostSurfaceKind::Ios => apple::open(_ticket, cx, &_url),
         #[cfg(all(feature = "platform", target_os = "macos"))]
         HostSurfaceKind::MacOs => apple::open_external(cx, &_url),
-        #[cfg(all(feature = "platform", target_os = "android"))]
-        HostSurfaceKind::Android => {
-            let activity = crate::platform::android::Activity::retain(cx.surface().and_then(|surface| surface.raw_native()))?;
-            activity.open_custom_tab(_url.as_str())?;
-            cx.reply::<Open>(Ok(OpenOutcome::Opened))
-        }
         _ => Err(ModuleError::Unavailable),
     }
 }
@@ -107,8 +96,6 @@ fn authenticate(_ticket: CallTicket, cx: &mut ModuleCallCx<'_>, request: Authent
         return Err(ModuleError::InvalidArgs("expected a private callback scheme".into()));
     }
     match cx.host_kind() {
-        #[cfg(all(feature = "platform", target_os = "ios"))]
-        HostSurfaceKind::Ios => apple::authenticate(_ticket, cx, &_url, request),
         #[cfg(all(feature = "platform", target_os = "macos"))]
         HostSurfaceKind::MacOs => apple::authenticate(_ticket, cx, &_url, request),
         _ => Err(ModuleError::Unavailable),

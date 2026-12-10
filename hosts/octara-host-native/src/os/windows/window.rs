@@ -28,7 +28,7 @@ use octara_core::model::{
     surface::surface::{SurfaceGeometry, SurfaceGeometryRequest, WindowLevel},
     surface::{
         material::MaterialPlacement,
-        surface::{StatusBarStyle, SurfaceChrome, WindowMaterial},
+        surface::{SurfaceChrome, WindowMaterial},
     },
     theme::ColorScheme,
 };
@@ -185,7 +185,6 @@ impl Window {
             &options.presentation.title,
             options.presentation.theme.scheme,
             options.presentation.material,
-            options.presentation.status_bar,
             options.presentation.level,
         );
         Ok(window)
@@ -387,7 +386,7 @@ unsafe impl OsWindow for Window {
         unsafe { ShowWindow(self.hwnd, if IsZoomed(self.hwnd) != 0 { SW_RESTORE } else { SW_MAXIMIZE }) };
     }
 
-    fn apply_presentation(&mut self, title: &str, scheme: ColorScheme, material: WindowMaterial, _: StatusBarStyle, level: WindowLevel) {
+    fn apply_presentation(&mut self, title: &str, scheme: ColorScheme, material: WindowMaterial, level: WindowLevel) {
         backdrop::apply_window_style(self.hwnd, title, scheme, level);
         self.backdrop.set_window(self.hwnd, material);
     }

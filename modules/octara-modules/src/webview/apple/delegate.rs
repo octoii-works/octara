@@ -56,7 +56,6 @@ define_class!(
     unsafe impl WKNavigationDelegate for WebDelegate {}
     unsafe impl WKUIDelegate for WebDelegate {}
 
-    // The UIKit bindings omit protocol selectors containing WKWebView.
     impl WebDelegate {
         #[unsafe(method(observeValueForKeyPath:ofObject:change:context:))]
         fn observe(

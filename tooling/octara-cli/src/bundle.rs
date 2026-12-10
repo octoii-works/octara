@@ -1,7 +1,6 @@
 //! Assemble an optimized application and publish the completed directory in one rename.
 
-mod android;
-pub(crate) mod apple;
+mod apple;
 mod config;
 mod linux;
 mod web;
@@ -21,23 +20,15 @@ pub(super) use config::{Config, configured_file};
 
 #[derive(Clone, Copy, clap::ValueEnum)]
 pub(crate) enum Target {
-    /// Build an arm64 APK signed with a debug key.
-    Android,
     Macos,
-    Ios,
     Linux,
     Web,
-    #[value(skip)]
-    IosSimulator,
 }
 
 impl Target {
     fn name(self) -> &'static str {
         match self {
-            Self::Android => "android",
             Self::Macos => "macos",
-            Self::Ios => "ios",
-            Self::IosSimulator => "ios-simulator",
             Self::Linux => "linux",
             Self::Web => "web",
         }
@@ -45,9 +36,7 @@ impl Target {
 
     fn platform(self) -> modules::Platform {
         match self {
-            Self::Android => modules::Platform::Android,
             Self::Macos => modules::Platform::Macos,
-            Self::Ios | Self::IosSimulator => modules::Platform::Ios,
             Self::Linux => modules::Platform::Linux,
             Self::Web => modules::Platform::Web,
         }
@@ -55,8 +44,7 @@ impl Target {
 
     fn triple(self, config: &Config) -> Result<&str, String> {
         match self {
-            Self::Android => Ok(harness::ANDROID_TARGET),
-            Self::Macos | Self::Ios | Self::IosSimulator => apple::target(self),
+            Self::Macos => apple::target(),
             Self::Linux => config.linux.target(),
             Self::Web => Ok("wasm32-unknown-unknown"),
         }
@@ -64,40 +52,19 @@ impl Target {
 }
 
 pub(crate) fn run(target: Target, app: &AppArgs, locked: bool, out_dir: Option<&Path>, out: &mut String) -> Result<(), String> {
-    let (app, config) = find(app, target)?;
-    let destination = with_bundle(target, &app, &config, locked, out_dir, |cx| match target {
-        Target::Android => android::package(cx),
-        Target::Macos | Target::Ios | Target::IosSimulator => apple::package(cx, target),
-        Target::Linux => linux::package(cx),
-        Target::Web => web::package(cx),
-    })?;
-    writeln!(out, "wrote {} bundle to {}", target.name(), destination.display()).expect("can write to a String");
-    Ok(())
-}
-
-fn find(args: &AppArgs, target: Target) -> Result<(harness::Project, Config), String> {
-    let candidate = if matches!(target, Target::Android) { Config::has_android_library } else { Config::has_binary };
-    let app = harness::find_for_bundle(args.manifest_path.as_deref(), args.package.as_deref(), candidate)?;
-    let config = Config::load(&app, target)?;
-    Ok((app, config))
-}
-
-fn with_bundle(
-    target: Target,
-    app: &harness::Project,
-    config: &Config,
-    locked: bool,
-    out_dir: Option<&Path>,
-    package: impl FnOnce(&Context<'_>) -> Result<(), String>,
-) -> Result<PathBuf, String> {
-    let triple = target.triple(config)?;
+    let app = harness::find_for_bundle(app.manifest_path.as_deref(), app.package.as_deref(), Config::has_binary)?;
+    let config = Config::load(&app)?;
+    let triple = target.triple(&config)?;
     let default = app.target_dir.join("octara/bundle").join(&app.package).join(target.name());
     let destination = out_dir.unwrap_or(&default);
     let name = destination.file_name().ok_or("choose a named output directory")?;
     let parent = destination.parent().filter(|path| !path.as_os_str().is_empty()).unwrap_or(Path::new("."));
     require_unused(destination)?;
-    let bases = apple::bases(config, &app.manifest_dir, target)?;
-    let merged = modules::for_bundle(app, triple, locked, &bases, target.platform())?;
+    let bases = match target {
+        Target::Macos => config.macos.bases(&app.manifest_dir)?,
+        Target::Linux | Target::Web => modules::BasePaths::default(),
+    };
+    let merged = modules::for_bundle(&app, triple, locked, &bases, target.platform())?;
     let parent =
         fs::create_dir_all(parent).and_then(|()| parent.canonicalize()).map_err(|error| format!("{}: {error}", parent.display()))?;
     let destination = parent.join(name);
@@ -108,10 +75,15 @@ fn with_bundle(
     for directory in [&output, &work] {
         fs::create_dir(directory).map_err(|error| format!("{}: {error}", directory.display()))?;
     }
-    let cx = Context { app, config, merged: &merged, output: &output, work: &work, triple, locked };
-    package(&cx)?;
+    let cx = Context { app: &app, config: &config, merged: &merged, output: &output, work: &work, triple, locked };
+    match target {
+        Target::Macos => apple::package(&cx),
+        Target::Linux => linux::package(&cx),
+        Target::Web => web::package(&cx),
+    }?;
     publish(&output, &destination).map_err(|error| format!("publishing {}: {error}", destination.display()))?;
-    Ok(destination)
+    writeln!(out, "wrote {} bundle to {}", target.name(), destination.display()).expect("can write to a String");
+    Ok(())
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -150,7 +122,7 @@ pub(super) struct Context<'a> {
     pub(super) merged: &'a modules::Merged,
     pub(super) output: &'a Path,
     pub(super) work: &'a Path,
-    pub(super) triple: &'a str,
+    triple: &'a str,
     locked: bool,
 }
 
@@ -161,13 +133,13 @@ impl Context<'_> {
 
     pub(super) fn build<'a>(
         &self,
-        target: &str,
         minimum_os: Option<&str>,
         frameworks: impl IntoIterator<Item = &'a str>,
         destination: &Path,
     ) -> Result<PathBuf, String> {
         let frameworks: Vec<_> = frameworks.into_iter().collect();
-        let build = BundleBuild { target, minimum_os, frameworks: &frameworks, entry: self.config.entry.build(), locked: self.locked };
+        let build =
+            BundleBuild { target: self.triple, minimum_os, frameworks: &frameworks, entry: self.config.entry.build(), locked: self.locked };
         harness::build_bundle(self.app, build, |binary| {
             stage_file(&binary, destination)?;
             Ok(destination.to_path_buf())

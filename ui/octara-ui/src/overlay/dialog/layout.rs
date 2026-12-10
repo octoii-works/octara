@@ -106,7 +106,7 @@ impl PanelLayout {
 }
 
 fn panel_bounds(viewport: &SurfaceViewport) -> Option<Rect> {
-    (viewport.fold.is_some() || !viewport.occlusions.is_empty()).then(|| viewport.overlay_bounds_for(None))
+    (!viewport.occlusions.is_empty()).then(|| viewport.overlay_bounds_for(None))
 }
 
 pub(super) fn panel_height(viewport: &SurfaceViewport) -> f32 {

@@ -3,7 +3,7 @@
 //! Every call redacts both its arguments and its reply from inspection and replay. Use an
 //! application-specific service identifier, such as a reverse-DNS app name, to distinguish your
 //! entries within a Linux user's keyring. [module] uses Apple's Data Protection Keychain on
-//! macOS and iOS, where [AccessPolicy] controls item accessibility. Use
+//! macOS, where [AccessPolicy] controls item accessibility. Use
 //! [module_with_macos_keychain] to opt into the macOS login keychain for local development
 //! or command-line tools. To add Keychain access groups when packaging an app, set the
 //! `keychain_access_groups` array under `[modules."octara.secure_store"]` in `octara.toml`.
@@ -19,7 +19,7 @@ use std::{any::Any, collections::BTreeMap};
 use octara::module::{CallTicket, ModuleCall, ModuleCallCx, ModuleError, ModuleId, OctaraModule};
 use octara::{Redacted, SensitiveCx};
 
-#[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 mod apple;
 #[cfg(all(feature = "platform", target_os = "linux"))]
 mod linux;
@@ -28,7 +28,7 @@ mod web;
 
 pub const ID: ModuleId = ModuleId("octara.secure_store");
 
-/// The iOS and macOS Keychain accessibility class for a credential.
+/// The macOS Keychain accessibility class for a credential.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AccessPolicy {
     /// Available when the device is unlocked.
@@ -111,8 +111,8 @@ pub fn module() -> impl OctaraModule {
 
 /// Selects the secure store with an explicit macOS Keychain policy.
 ///
-/// The policy applies only on macOS. iOS always uses the Data Protection Keychain.
-/// [AccessPolicy] is enforced by the Data Protection Keychain.
+/// The policy applies only on macOS. [AccessPolicy] is enforced by the
+/// Data Protection Keychain.
 pub fn module_with_macos_keychain(policy: MacOsKeychain) -> impl OctaraModule {
     SecureStore { entries: None, macos_keychain: policy }
 }
@@ -172,8 +172,8 @@ fn run_platform<C: StoreCall>(
     macos_keychain: MacOsKeychain,
 ) -> Result<(), ModuleError> {
     match cx.host_kind() {
-        #[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
-        octara::module::HostSurfaceKind::Ios | octara::module::HostSurfaceKind::MacOs => {
+        #[cfg(all(feature = "platform", target_os = "macos"))]
+        octara::module::HostSurfaceKind::MacOs => {
             cx.run_worker::<C>(ticket, octara::module::WorkerQos::Utility, move || call.apple(macos_keychain))
         }
         #[cfg(all(feature = "platform", target_os = "linux"))]
@@ -191,7 +191,7 @@ trait StoreCall: ModuleCall<Output: Send> + Send + Sized {
     fn identity(&self) -> (&str, &str);
     fn in_memory(self, entries: &mut Entries) -> Self::Output;
 
-    #[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+    #[cfg(all(feature = "platform", target_os = "macos"))]
     fn apple(self, policy: MacOsKeychain) -> Result<Self::Output, ModuleError>;
 
     #[cfg(all(feature = "platform", target_os = "linux"))]
@@ -210,7 +210,7 @@ impl StoreCall for SecureSet {
         entries.insert(owned_identity(self.service, self.account), self.secret);
     }
 
-    #[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+    #[cfg(all(feature = "platform", target_os = "macos"))]
     fn apple(self, policy: MacOsKeychain) -> Result<(), ModuleError> {
         apple::set(self, policy)
     }
@@ -235,7 +235,7 @@ impl StoreCall for SecureGet {
         entries.get(&owned_identity(self.service, self.account)).cloned()
     }
 
-    #[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+    #[cfg(all(feature = "platform", target_os = "macos"))]
     fn apple(self, policy: MacOsKeychain) -> Result<Self::Output, ModuleError> {
         apple::get(self, policy).map(|value| value.map(Redacted::new))
     }
@@ -260,7 +260,7 @@ impl StoreCall for SecureDelete {
         entries.remove(&owned_identity(self.service, self.account)).is_some()
     }
 
-    #[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+    #[cfg(all(feature = "platform", target_os = "macos"))]
     fn apple(self, policy: MacOsKeychain) -> Result<bool, ModuleError> {
         apple::delete(self, policy)
     }

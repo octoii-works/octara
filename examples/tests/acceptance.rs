@@ -1,6 +1,6 @@
 use octara::diagnostics::codes;
 use octara::prelude::*;
-use octara::{BackPhase, CommitKind, EditorEvent, Input, InteractionEvent, PointerId, PointerKind, SemanticAction, TextEdit};
+use octara::{CommitKind, EditorEvent, Input, InteractionEvent, PointerId, PointerKind, SemanticAction, TextEdit};
 use octara_examples::{album_back, apps, panel_scroll, showcase, window_options};
 use octara_inspect::protocol::{Delivery, NodeSnapshot, TreeSnapshot};
 use octara_inspect::{AgentAction, AgentCommand, AgentReceipt, AgentRequest, HeadlessDriver, TargetRef};
@@ -192,9 +192,7 @@ fn backing_out_of_an_album_retires_the_detail_and_restores_access() {
     let back = node(&shown, album_back::BACK).target;
     assert_eq!(shown.modal, Some(node(&shown, album_back::DETAIL).target));
 
-    for phase in [BackPhase::Started, BackPhase::Completed] {
-        driver.dispatch(window, Input::Interaction(InteractionEvent::BackGesture { id: 17, phase })).unwrap();
-    }
+    press(&mut driver, window, album_back::BACK);
     let closed = observe(&mut driver, window);
     assert!(closed.modal.is_none());
     assert_eq!(node(&closed, album_back::COUNTERS).text.as_deref(), Some("Back 1 · Released 1"));
@@ -340,9 +338,7 @@ fn release_workspace_filters_and_sorts_the_table_and_retains_the_review_draft() 
     assert_eq!(node(&observe(&mut driver, window), "review-release-name").text.as_deref(), Some("Portal 3.2"));
     input(&mut driver, window, "review-draft", "Check the migration notes");
     let draft = node(&observe(&mut driver, window), "review-draft").target;
-    for phase in [BackPhase::Started, BackPhase::Completed] {
-        driver.dispatch(window, Input::Interaction(InteractionEvent::BackGesture { id: 21, phase })).unwrap();
-    }
+    press(&mut driver, window, "workspace-back");
     assert!(node(&observe(&mut driver, window), "workspace-releases").shown);
     press(&mut driver, window, "workspace-forward");
     let reopened = observe(&mut driver, window);

@@ -112,7 +112,6 @@ pub struct SymbolIcon {
     pub apple: Option<Arc<str>>,
     pub windows: Option<char>,
     pub linux: Option<Arc<str>>,
-    pub android: Option<Arc<str>>,
     pub weight: SymbolWeight,
     pub scale: SymbolScale,
     pub rendering: SymbolRendering,
@@ -139,11 +138,6 @@ impl SymbolIcon {
         self
     }
 
-    pub fn android(mut self, key: impl Into<Arc<str>>) -> Self {
-        self.android = Some(key.into());
-        self
-    }
-
     pub fn weight(mut self, weight: SymbolWeight) -> Self {
         self.weight = weight;
         self
@@ -167,10 +161,9 @@ impl SymbolIcon {
     /// The platform identifier used in a missing symbol diagnostic.
     pub fn platform_identifier(&self, surface: HostSurfaceKind) -> Option<String> {
         match surface {
-            HostSurfaceKind::MacOs | HostSurfaceKind::Ios => self.apple.as_deref().map(str::to_owned),
+            HostSurfaceKind::MacOs => self.apple.as_deref().map(str::to_owned),
             HostSurfaceKind::Windows => self.windows.map(|code| format!("U+{:04X}", u32::from(code))),
             HostSurfaceKind::Linux => self.linux.as_deref().map(str::to_owned),
-            HostSurfaceKind::Android => self.android.as_deref().map(str::to_owned),
             HostSurfaceKind::Web | HostSurfaceKind::Tui | HostSurfaceKind::Headless => None,
         }
     }

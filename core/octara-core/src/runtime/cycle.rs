@@ -421,7 +421,6 @@ impl AppRuntime {
                 | InteractionEvent::Wheel { .. }
                 | InteractionEvent::Gesture(_)
                 | InteractionEvent::Key(_)
-                | InteractionEvent::BackGesture { .. }
                 | InteractionEvent::WindowActive(false),
             )
             | Input::Editor(_)

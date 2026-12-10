@@ -32,7 +32,6 @@ APP_DIRS = {
     "tui_inline": "examples/tui_inline",
     "tui_dashboard": "examples/tui_dashboard",
     "octara-examples-desktop": "examples/desktop",
-    "octara-example-android": "examples/android",
 }
 
 CANONICAL_DIRS = {
@@ -74,7 +73,6 @@ ALLOWED = {
         "octara", "octara-headless", "octara-ui", "octara-markdown", "octara-native", "octara-pipeline", "octara-render", "octara-inspect",
         "octara-render-metal", "octara-render-vulkan",
     },
-    "octara-example-android": {"octara", "octara-host-native", "octara-native"},
     "octara-examples-desktop": {
         "octara", "octara-examples", "octara-host-native", "octara-inspect", "octara-ui", "octara-native",
         "octara-pipeline", "octara-render",
@@ -123,7 +121,7 @@ INTERNAL_IMPORT = re.compile(
 
 SOURCE_LINE_LIMIT = 600
 BRIDGE_BUILD = "octara-bridge-build"
-BRIDGE_EXTENSIONS = {".swift", ".java", ".kt", ".m"}
+BRIDGE_EXTENSIONS = {".swift", ".m"}
 GENERATED_DIRS = {".git", ".gradle", ".build", "node_modules", "target"}
 SOURCE_DOMAINS = (*CRATE_DOMAINS, "modules", "apps", "examples")
 # Cargo test and benchmark targets use dedicated directories. In-tree unit test

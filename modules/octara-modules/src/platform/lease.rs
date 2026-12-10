@@ -10,12 +10,7 @@ use octara::{
 pub(crate) struct Restore(Option<Box<dyn FnOnce()>>);
 
 impl Restore {
-    #[cfg(any(
-        test,
-        feature = "media_session",
-        feature = "splash_screen",
-        all(feature = "platform", any(target_os = "macos", target_os = "ios", target_os = "android", target_os = "windows"))
-    ))]
+    #[cfg(any(test, feature = "media_session", all(feature = "platform", any(target_os = "macos", target_os = "windows"))))]
     pub(crate) fn new(restore: impl FnOnce() + 'static) -> Self {
         Self(Some(Box::new(restore)))
     }

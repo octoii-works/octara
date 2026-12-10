@@ -6,7 +6,7 @@ use wasm_bindgen_futures::JsFuture;
 
 use super::{KvClear, KvDelete, KvGet, KvKeys, KvSet, ModuleError, ResolveDir, Result};
 
-#[wasm_bindgen(module = "/src/indexed_db.js")]
+#[wasm_bindgen(module = "/src/storage/indexed_db.js")]
 extern "C" {
     fn storage_get(namespace: &str, key: &str) -> Promise;
     fn storage_set(namespace: &str, key: &str, value: &Uint8Array) -> Promise;

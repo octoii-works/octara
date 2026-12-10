@@ -31,7 +31,7 @@ pub struct ScrollWindowSubscription {
 pub trait ScrollPhysics {
     fn bounce(&self, policy: ScrollPolicy) -> bool {
         match policy.overscroll {
-            OverscrollBehavior::PlatformDefault => cfg!(any(target_os = "macos", target_os = "ios")),
+            OverscrollBehavior::PlatformDefault => cfg!(target_os = "macos"),
             OverscrollBehavior::Bounce => true,
             OverscrollBehavior::Clamp => false,
         }

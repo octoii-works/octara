@@ -3,5 +3,4 @@ id = "octara.storage"
 schema = 1
 
 [apple.frameworks]
-ios = ["Foundation"]
 macos = ["Foundation"]

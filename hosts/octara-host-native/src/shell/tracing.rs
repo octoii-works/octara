@@ -48,7 +48,6 @@ pub(super) fn dispatch_frame_inputs(
     window: SurfaceId,
     inputs: impl IntoIterator<Item = TimedPacket<Input>>,
     time: Option<Duration>,
-    _keyboard_open: Option<bool>,
 ) -> Result<CycleReceipt, AppError> {
     #[cfg(debug_assertions)]
     if let Some(hook) = active_hook(_hook)
@@ -57,7 +56,7 @@ pub(super) fn dispatch_frame_inputs(
         // Only retain the batch while recording. The ordinary host path streams
         // the native queue directly into the runtime and keeps its allocation.
         let inputs: Vec<_> = inputs.into_iter().collect();
-        let event = ShellTraceEvent::FrameInputs { window, inputs: &inputs, time, keyboard_open: _keyboard_open };
+        let event = ShellTraceEvent::FrameInputs { window, inputs: &inputs, time, keyboard_open: None };
         return cycle(app, hook, event, |app| app.runtime_mut().dispatch_timed_frame_inputs(window, inputs.iter().cloned(), time));
     }
     app.runtime_mut().dispatch_timed_frame_inputs(window, inputs, time)
@@ -182,7 +181,7 @@ mod tests {
             };
             assert_eq!(window, self.window);
             assert_eq!(time, Some(self.time));
-            assert_eq!(keyboard_open, Some(false));
+            assert_eq!(keyboard_open, None);
             assert!(matches!(inputs[0].event, Input::Interaction(InteractionEvent::WindowActive(true))));
             assert!(matches!(inputs[1].event, Input::Interaction(InteractionEvent::PointerLeave)));
             self.observations.borrow_mut().push(Observation {
@@ -224,7 +223,7 @@ mod tests {
             TimedPacket { event: Input::Interaction(InteractionEvent::WindowActive(true)), timestamps: timestamps[0] },
             TimedPacket { event: Input::Interaction(InteractionEvent::PointerLeave), timestamps: timestamps[1] },
         ];
-        let receipt = dispatch_frame_inputs(&mut app, &mut hook, window, inputs, Some(time), Some(false)).unwrap();
+        let receipt = dispatch_frame_inputs(&mut app, &mut hook, window, inputs, Some(time)).unwrap();
         assert!(receipt.delivered);
         assert_eq!(
             *observations.borrow(),

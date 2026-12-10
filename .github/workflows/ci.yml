@@ -1,4 +1,4 @@
-# Desktop builds, tests and screenshots, plus an Android library cross-check.
+# Desktop, terminal and Web builds, tests and screenshots.
 name: CI
 
 on:
@@ -73,7 +73,6 @@ jobs:
         run: python3 tools/check_profiles.py --check-web-modules
       - name: Strict facade presets
         run: |
-          cargo clippy --locked -p octara --no-default-features --features preset-mobile -- -D warnings
           cargo clippy --locked -p octara --no-default-features --features preset-tui -- -D warnings
           cargo clippy --locked -p octara --no-default-features --features preset-dst --target wasm32-unknown-unknown -- -D warnings
           cargo clippy --locked -p octara --no-default-features --features preset-web-lite --target wasm32-unknown-unknown -- -D warnings
@@ -91,8 +90,6 @@ jobs:
         include:
           - os: macos-latest
             target: aarch64-apple-darwin
-          - os: macos-latest
-            target: aarch64-apple-ios-sim
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
     runs-on: ${{ matrix.os }}
@@ -106,22 +103,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Native host and protected modules
         run: cargo clippy --locked --target "${{ matrix.target }}" --all-targets -p octara-host-native -p octara-modules --features octara-modules/biometrics,octara-modules/location,octara-modules/secure-store -- -D warnings
-
-  android:
-    name: Android host and example cross-check
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - name: Latest stable Rust (1.100+)
-        run: rustup update stable --no-self-update
-      - name: Android Rust target
-        run: rustup target add --toolchain stable aarch64-linux-android
-      - name: Vulkan shader compiler
-        run: sudo apt-get update && sudo apt-get install -y glslang-tools
-      - uses: Swatinem/rust-cache@v2
-      - name: Check Android host and app entry
-        run: cargo clippy --locked --target aarch64-linux-android -p octara-host-native -p octara-native -p octara-example-android --lib -- -D warnings
 
   performance:
     name: Release performance ceilings
@@ -225,10 +206,8 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          for target in aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim; do
-            cargo tree --locked --target "$target" -p octara-host-native -e normal,build --prefix none --format '{p}' |
-              awk '$1 ~ /^(wgpu|naga)(-|$)/ { print; forbidden = 1 } END { exit forbidden }' || exit 1
-          done
+          cargo tree --locked --target aarch64-apple-darwin -p octara-host-native -e normal,build --prefix none --format '{p}' |
+            awk '$1 ~ /^(wgpu|naga)(-|$)/ { print; forbidden = 1 } END { exit forbidden }'
       - name: Check default Linux renderer dependencies
         if: runner.os == 'Linux'
         shell: bash

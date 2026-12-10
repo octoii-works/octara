@@ -172,7 +172,7 @@ impl WebViewSandboxPolicy {
             || origin.is_some_and(|origin| self.allowed_origins.as_ref().is_none_or(|origins| origins.contains(&origin)))
     }
 
-    #[cfg(any(test, all(feature = "platform", any(target_os = "macos", target_os = "ios", target_os = "linux", target_arch = "wasm32"))))]
+    #[cfg(any(test, all(feature = "platform", any(target_os = "macos", target_os = "linux", target_arch = "wasm32"))))]
     pub(crate) fn document(&self, document: &str) -> String {
         format!("<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"{}\">{document}", self.content_security_policy())
     }

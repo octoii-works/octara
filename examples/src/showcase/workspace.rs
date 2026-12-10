@@ -53,13 +53,13 @@ const RELEASES: [(&str, Release); 9] = {
     use Status::{Blocked, InReview, Ready};
     [
         ("studio", Release { name: "Studio 2.4", platform: "desktop", owner: "Mika", status: InReview }),
-        ("reader", Release { name: "Reader 1.8", platform: "mobile", owner: "Sana", status: Ready }),
+        ("reader", Release { name: "Reader 1.8", platform: "terminal", owner: "Sana", status: Ready }),
         ("portal", Release { name: "Portal 3.2", platform: "web", owner: "Jules", status: Blocked }),
         ("capture", Release { name: "Capture 1.2", platform: "desktop", owner: "Jules", status: Ready }),
-        ("field-notes", Release { name: "FormRow Notes 2.0", platform: "mobile", owner: "Alex", status: InReview }),
+        ("field-notes", Release { name: "FormRow Notes 2.0", platform: "terminal", owner: "Alex", status: InReview }),
         ("help-center", Release { name: "Help Center 1.6", platform: "web", owner: "Mika", status: Ready }),
         ("console", Release { name: "Console 2.3", platform: "desktop", owner: "Alex", status: InReview }),
-        ("sync", Release { name: "Sync 1.1", platform: "mobile", owner: "Sana", status: Blocked }),
+        ("sync", Release { name: "Sync 1.1", platform: "terminal", owner: "Sana", status: Blocked }),
         ("billing", Release { name: "Billing 4.0", platform: "web", owner: "Jules", status: InReview }),
     ]
 };
@@ -212,7 +212,7 @@ fn releases(b: &mut BuildCx<'_>, nav: Navigator<Route>, selected: Signal<Option<
         ("all", TreeItem::new("All releases")),
         ("native", TreeItem::new("Native").under("all")),
         ("desktop", TreeItem::new("Desktop").under("native")),
-        ("mobile", TreeItem::new("Mobile").under("native")),
+        ("terminal", TreeItem::new("Terminal").under("native")),
         ("web", TreeItem::new("Web").under("all")),
     ]);
     let tree = TreeViewState::new(b, platforms, Control::Uncontrolled(vec!["all", "native"]), SelectionModel::Single(category_selection));
@@ -250,7 +250,7 @@ fn releases(b: &mut BuildCx<'_>, nav: Navigator<Route>, selected: Signal<Option<
     let title = move |r: &mut ReadCx<'_>| match r.get(category) {
         Some("native") => "Native releases",
         Some("desktop") => "Desktop releases",
-        Some("mobile") => "Mobile releases",
+        Some("terminal") => "Terminal releases",
         Some("web") => "Web releases",
         _ => "All releases",
     };

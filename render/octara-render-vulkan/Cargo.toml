@@ -11,7 +11,7 @@ keywords.workspace = true
 categories.workspace = true
 publish = true
 
-[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "android"))'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
 ash = "0.38.0"
 bytemuck.workspace = true
 octara-core.workspace = true

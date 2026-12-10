@@ -1,9 +1,9 @@
-//! Native font selection on macOS and iOS.
+//! Native font selection on macOS.
 
 use octara::module::{CallTicket, ModuleCall, ModuleCallCx, ModuleError, ModuleId, OctaraModule};
 use std::any::Any;
 
-#[cfg(all(feature = "platform", any(target_os = "ios", target_os = "macos")))]
+#[cfg(all(feature = "platform", target_os = "macos"))]
 #[path = "font_picker/apple.rs"]
 mod apple;
 
@@ -45,8 +45,6 @@ impl OctaraModule for Picker {
 
 fn present(_ticket: CallTicket, cx: &mut ModuleCallCx<'_>) -> Result<(), ModuleError> {
     match cx.host_kind() {
-        #[cfg(all(feature = "platform", target_os = "ios"))]
-        octara::module::HostSurfaceKind::Ios => apple::present(_ticket, cx),
         #[cfg(all(feature = "platform", target_os = "macos"))]
         octara::module::HostSurfaceKind::MacOs => apple::present(_ticket, cx),
         _ => Err(ModuleError::Unavailable),

@@ -251,11 +251,7 @@ impl ResourceSlot {
         grow(device, residency, &mut self.image_ids, cast_slice(&image_ids))?;
         // SAFETY: The retired slot owns `page_table`; zeroing marks unbound pages before writing live handles.
         unsafe {
-            std::ptr::write_bytes(
-                self.page_table.contents().cast::<u8>().as_ptr(),
-                0,
-                ATLAS_PAGES as usize * size_of::<MTLResourceID>(),
-            );
+            std::ptr::write_bytes(self.page_table.contents().cast::<u8>().as_ptr(), 0, ATLAS_PAGES as usize * size_of::<MTLResourceID>());
             for (id, texture) in &live.pages {
                 target::write_texture_id(device, &self.page_table, *id as usize * size_of::<MTLResourceID>(), texture);
             }

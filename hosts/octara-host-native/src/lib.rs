@@ -4,12 +4,10 @@ mod capture_output;
 mod config;
 mod media;
 pub mod os;
-#[cfg(target_os = "android")]
-pub use os::android::{SymbolProvider, register_app as register_android_app};
 mod presentation;
 mod shell;
 mod surface;
-#[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", test))]
+#[cfg(any(target_os = "macos", target_os = "linux", test))]
 mod text_bridge;
 mod trace;
 
@@ -17,7 +15,7 @@ pub use config::{LaunchCapture, ShellConfig};
 pub use media::{DiskMediaCache, MediaCancelRegistration, MediaFetchRequest, MediaFetchResponse, MediaTransport};
 #[cfg(debug_assertions)]
 pub use octara::runtime::engine::{HostTraceEvent as ShellTraceEvent, HostTraceStartup as ShellTraceStartup};
-#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[cfg(target_os = "macos")]
 pub use os::apple_media::AppleImageSource;
 pub use os::{HostWake, PlatformEvent};
 pub use shell::ShellFrames;

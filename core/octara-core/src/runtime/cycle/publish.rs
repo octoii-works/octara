@@ -37,7 +37,6 @@ impl AppRuntime {
                     title: presentation.title.clone(),
                     color_scheme: presentation.theme.scheme,
                     material: presentation.material,
-                    status_bar: presentation.status_bar,
                     level: presentation.level,
                 }));
                 window.presentation_published = true;

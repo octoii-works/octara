@@ -123,15 +123,6 @@ pub(super) fn encode_png(frame: &ImageFrame) -> Result<Vec<u8>, &'static str> {
     encode_cg_png(&image)
 }
 
-#[cfg(target_os = "ios")]
-pub(super) fn encode_oriented_png(image: &CGImage, orientation: i32) -> Result<Vec<u8>, &'static str> {
-    if orientation == 1 {
-        return encode_cg_png(image);
-    }
-    let (width, height) = image_size(image);
-    encode_png(&rasterize(image, width, height, orientation)?.frame())
-}
-
 fn frame_image(frame: &ImageFrame) -> Result<CFRetained<CGImage>, &'static str> {
     let (width, height) = (frame.width as usize, frame.height as usize);
     let stride = width.checked_mul(4).ok_or(INVALID_FRAME)?;

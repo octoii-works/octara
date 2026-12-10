@@ -32,11 +32,11 @@ extern "C" fn signal(sig: libc::c_int) {
     if fd >= 0 {
         // write is async-signal-safe. Preserve the interrupted thread's errno.
         unsafe {
-            #[cfg(any(target_os = "macos", target_os = "ios", target_os = "freebsd", target_os = "dragonfly"))]
+            #[cfg(any(target_os = "macos", target_os = "freebsd", target_os = "dragonfly"))]
             let errno = libc::__error();
             #[cfg(any(target_os = "linux", target_os = "hurd", target_os = "redox", target_os = "emscripten"))]
             let errno = libc::__errno_location();
-            #[cfg(any(target_os = "android", target_os = "netbsd", target_os = "openbsd"))]
+            #[cfg(any(target_os = "netbsd", target_os = "openbsd"))]
             let errno = libc::__errno();
             #[cfg(any(target_os = "solaris", target_os = "illumos"))]
             let errno = libc::___errno();

@@ -117,6 +117,11 @@ pub(super) fn globe() -> Icon {
     )
 }
 
-pub(super) fn device_mobile() -> Icon {
-    outlined("iphone", Path::rounded_rect(Rect::new(7.0, 3.0, 10.0, 18.0), 2.0).append(&line(&[(10.0, 18.0), (14.0, 18.0)])))
+pub(super) fn device_desktop() -> Icon {
+    outlined(
+        "display",
+        Path::rounded_rect(Rect::new(3.0, 4.0, 18.0, 12.0), 2.0)
+            .append(&line(&[(12.0, 16.0), (12.0, 20.0)]))
+            .append(&line(&[(8.0, 20.0), (16.0, 20.0)])),
+    )
 }
